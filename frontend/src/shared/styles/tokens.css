@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ems-bg: #f4f6f9;
+  --ems-panel: #ffffff;
+  --ems-border: #d9e0e8;
+  --ems-text: #1f2937;
+  --ems-muted: #6b7280;
+  --ems-primary: #1d4ed8;
+  --ems-primary-hover: #1e40af;
+  --ems-success: #15803d;
+  --ems-warning: #d97706;
+  --ems-danger: #b91c1c;
+}
