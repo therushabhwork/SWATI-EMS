@@ -345,10 +345,16 @@ async def create_device_register(
     db: AsyncSession = Depends(get_db),
 ):
     await _get_tenant_device(device_id, current_user.tenant_id, db)
+    mapping_data = {
+        k: v for k, v in payload.model_dump().items() if hasattr(DeviceRegisterMapping, k)
+    }
+    addr_fmt = str(getattr(payload, "address_format", "") or "").upper()
+    if addr_fmt in {"1_BASED", "ONE_BASED", "MODICON", "MODSCAN"} and mapping_data.get("address", 0) > 0:
+        mapping_data["address"] -= 1
     mapping = DeviceRegisterMapping(
         tenant_id=current_user.tenant_id,
         device_id=device_id,
-        **payload.model_dump(),
+        **mapping_data,
     )
     db.add(mapping)
     await db.commit()
@@ -415,23 +421,28 @@ async def list_readings(
     current_user: User = Depends(require_tenant_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(DeviceMeasurement).where(DeviceMeasurement.tenant_id == current_user.tenant_id)
+    stmt = (
+        select(DeviceMeasurement, Device.name)
+        .join(Device, DeviceMeasurement.device_id == Device.id)
+        .where(DeviceMeasurement.tenant_id == current_user.tenant_id)
+    )
     if device_id:
         stmt = stmt.where(DeviceMeasurement.device_id == device_id)
     if parameter_code:
         stmt = stmt.where(DeviceMeasurement.parameter_code == parameter_code)
     stmt = stmt.order_by(DeviceMeasurement.measured_at.desc()).limit(limit)
 
-    rows = (await db.execute(stmt)).scalars().all()
+    rows = (await db.execute(stmt)).all()
     return [
         {
             "id": r.id,
             "device_id": str(r.device_id),
+            "meter_name": meter_name,
             "parameter_code": r.parameter_code,
             "value": float(r.value),
             "unit": r.unit,
             "quality": r.quality,
             "measured_at": r.measured_at.isoformat(),
         }
-        for r in rows
+        for r, meter_name in rows
     ]

@@ -63,9 +63,9 @@ class AcquisitionManager:
                 {
                     "tenant_id": uuid.UUID(r.tenant_id),
                     "device_id": uuid.UUID(r.device_id),
-                    "parameter_code": r.parameter_code,
+                    "parameter_code": r.parameter_id,
                     "value": Decimal(str(r.value)),
-                    "unit": r.unit,
+                    "unit": r.unit_id,
                     "quality": r.quality,
                     "measured_at": datetime.fromisoformat(r.measured_at),
                     "received_at": datetime.fromisoformat(r.received_at),
@@ -172,9 +172,9 @@ class AcquisitionManager:
                                         MeasurementRecord(
                                             tenant_id=str(dev.tenant_id),
                                             device_id=dev_key,
-                                            parameter_code=spec.parameter_code,
+                                            parameter_id=spec.parameter_code,
                                             value=decoded_val,
-                                            unit=spec.unit,
+                                            unit_id=spec.unit,
                                             quality=quality,
                                             measured_at=now_iso,
                                             received_at=now_iso,

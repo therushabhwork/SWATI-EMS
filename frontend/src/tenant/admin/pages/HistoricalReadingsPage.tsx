@@ -9,9 +9,9 @@ export function HistoricalReadingsPage() {
   }, []);
 
   const exportCsv = () => {
-    const header = 'id,device_id,parameter_code,value,unit,quality,measured_at\n';
+    const header = 'id,device_id,meter_name,parameter_code,value,unit,quality,measured_at\n';
     const body = readings
-      .map((r) => `${r.id},${r.device_id},${r.parameter_code},${r.value},${r.unit},${r.quality},${r.measured_at}`)
+      .map((r) => `${r.id},${r.device_id},${r.meter_name ?? ''},${r.parameter_code},${r.value},${r.unit},${r.quality},${r.measured_at}`)
       .join('\n');
     const blob = new Blob([header + body], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -34,6 +34,7 @@ export function HistoricalReadingsPage() {
         <table className="w-full text-sm text-left">
           <thead className="bg-gray-50 border-b border-ems-border text-xs text-ems-muted">
             <tr>
+              <th className="px-4 py-2.5">Meter Name</th>
               <th className="px-4 py-2.5">Parameter</th>
               <th className="px-4 py-2.5">Value</th>
               <th className="px-4 py-2.5">Quality</th>
@@ -43,11 +44,12 @@ export function HistoricalReadingsPage() {
           <tbody>
             {readings.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-ems-muted">No measurements recorded yet.</td>
+                <td colSpan={5} className="px-4 py-6 text-center text-ems-muted">No measurements recorded yet.</td>
               </tr>
             ) : (
               readings.map((r) => (
                 <tr key={`${r.id}-${r.measured_at}`} className="border-b border-ems-border last:border-0">
+                  <td className="px-4 py-2.5 font-medium">{r.meter_name ?? r.device_id}</td>
                   <td className="px-4 py-2.5 font-medium">{r.parameter_code}</td>
                   <td className="px-4 py-2.5">{r.value} {r.unit}</td>
                   <td className="px-4 py-2.5">{r.quality}</td>
