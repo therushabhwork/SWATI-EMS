@@ -1,17 +1,23 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { QualityBadge } from '../../../shared/components/monitoring/QualityBadge';
-import { StatusBadge } from '../../../shared/components/monitoring/StatusBadge';
+import { FormField } from '../../../shared/components/forms/FormField';
+import { StatusText } from '../../../shared/components/ui/StatusText';
 import { apiClient } from '../../../shared/services/apiClient';
+import { DeviceHeader } from '../devices/components/details/DeviceHeader';
+import { DeviceTabKey, DeviceTabs } from '../devices/components/details/DeviceTabs';
+import { OverviewTab } from '../devices/components/details/OverviewTab';
 
-type TabKey = 'overview' | 'acquisition' | 'measurements';
+const inputCls =
+  'w-full px-3 py-1.5 text-sm bg-ems-surface border border-ems-border rounded-md focus:outline-none focus:border-ems-primary';
 
 export function DeviceDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const [tab, setTab] = useState<TabKey>('overview');
+  const [tab, setTab] = useState<DeviceTabKey>('overview');
   const [device, setDevice] = useState<any>(null);
   const [readings, setReadings] = useState<any[]>([]);
+  const [registers, setRegisters] = useState<any[]>([]);
   const [msg, setMsg] = useState('');
+  const [searchParam, setSearchParam] = useState('');
 
   // Acquisition Config state
   const [acqEnabled, setAcqEnabled] = useState(true);
@@ -20,11 +26,6 @@ export function DeviceDetailsPage() {
   const [reconnDelay, setReconnDelay] = useState(10.0);
   const [staleThreshold, setStaleThreshold] = useState(60);
   const [commQualityVal, setCommQualityVal] = useState(true);
-
-  // Measurement Config state
-  const [minExpected, setMinExpected] = useState<string>('');
-  const [maxExpected, setMaxExpected] = useState<string>('');
-  const [outOfRangeVal, setOutOfRangeVal] = useState(false);
 
   const loadDevice = () => {
     if (!id) return;
@@ -45,8 +46,17 @@ export function DeviceDetailsPage() {
   }, [id]);
 
   useEffect(() => {
-    if (tab === 'measurements' && id) {
-      apiClient.get(`/tenant/admin/readings?device_id=${id}&limit=25`).then((res) => setReadings(res.data)).catch(() => {});
+    if (!id) return;
+    if (tab === 'measurements') {
+      apiClient
+        .get(`/tenant/admin/readings?device_id=${id}&limit=25`)
+        .then((res) => setReadings(res.data))
+        .catch(() => {});
+    } else if (tab === 'registers') {
+      apiClient
+        .get(`/tenant/admin/devices/${id}/registers`)
+        .then((res) => setRegisters(res.data))
+        .catch(() => {});
     }
   }, [tab, id]);
 
@@ -66,138 +76,218 @@ export function DeviceDetailsPage() {
   };
 
   if (!device) {
-    return <div className="p-4 text-sm text-ems-muted">Loading device details...</div>;
+    return <div className="py-8 text-sm text-ems-muted">Loading device details...</div>;
   }
+
+  const filteredReadings = readings.filter(
+    (r) =>
+      !searchParam.trim() ||
+      (r.parameter_code || '').toLowerCase().includes(searchParam.toLowerCase()) ||
+      (r.parameter_name || '').toLowerCase().includes(searchParam.toLowerCase())
+  );
 
   return (
     <div className="space-y-4">
-      <div className="bg-ems-panel border border-ems-border rounded p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-semibold">{device.name}</h1>
-            <StatusBadge status={device.acquisition_status} />
-            <StatusBadge status={device.connection_status} />
-          </div>
-          <p className="text-xs text-ems-muted mt-1">
-            Code: {device.code} | Site: {device.site || '—'} | Slave ID: {device.slave_id} | Profile: {device.meter_profile || '—'}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to={`/tenant/admin/devices/${id}/registers`} className="px-3 py-1.5 text-xs border border-ems-border rounded hover:bg-gray-50 font-medium">
-            Register Mappings
-          </Link>
-        </div>
-      </div>
+      <DeviceHeader device={device} canEdit />
+      <DeviceTabs activeTab={tab} onChange={setTab} />
 
-      <div className="flex gap-2 border-b border-ems-border">
-        {(['overview', 'acquisition', 'measurements'] as TabKey[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-3 py-2 text-sm font-medium capitalize border-b-2 ${
-              tab === t ? 'border-ems-primary text-ems-primary' : 'border-transparent text-ems-muted hover:text-ems-text'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {msg && <div className="p-2.5 text-xs bg-green-50 border border-green-200 text-ems-success rounded">{msg}</div>}
-
-      {tab === 'overview' && (
-        <div className="bg-ems-panel border border-ems-border rounded p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-          <div><span className="text-ems-muted">Serial Number:</span> {device.serial_number || '—'}</div>
-          <div><span className="text-ems-muted">Installation Date:</span> {device.installation_date || '—'}</div>
-          <div><span className="text-ems-muted">Device Status:</span> {device.device_status}</div>
-          <div><span className="text-ems-muted">Polling Interval:</span> {device.polling_interval_sec}s</div>
-          <div className="sm:col-span-2"><span className="text-ems-muted">Description:</span> {device.description || '—'}</div>
+      {msg && (
+        <div className="p-3 text-xs bg-ems-primary-light border border-ems-primary/30 text-ems-primary rounded-md">
+          {msg}
         </div>
       )}
 
+      {tab === 'overview' && <OverviewTab device={device} />}
+
       {tab === 'acquisition' && (
-        <form onSubmit={handleSaveAcqConfig} className="bg-ems-panel border border-ems-border rounded p-4 space-y-4">
-          <h2 className="text-sm font-semibold">Acquisition Configuration</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={acqEnabled} onChange={(e) => setAcqEnabled(e.target.checked)} />
-              <span>Acquisition Enabled</span>
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={commQualityVal} onChange={(e) => setCommQualityVal(e.target.checked)} />
-              <span>Communication Quality Validation</span>
-            </label>
-            <div>
-              <label className="block text-xs font-medium mb-1">Max Retry Attempts</label>
-              <input type="number" min={0} max={20} value={maxRetries} onChange={(e) => setMaxRetries(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Retry Delay (sec)</label>
-              <input type="number" step="0.1" value={retryDelay} onChange={(e) => setRetryDelay(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Reconnection Delay (sec)</label>
-              <input type="number" step="0.5" value={reconnDelay} onChange={(e) => setReconnDelay(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Stale Data Threshold (sec)</label>
-              <input type="number" min={5} value={staleThreshold} onChange={(e) => setStaleThreshold(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
+        <form onSubmit={handleSaveAcqConfig} className="space-y-5 pt-4">
+          <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+            Acquisition Configuration
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <FormField label="Max Retry Attempts">
+              <input
+                type="number"
+                value={maxRetries}
+                onChange={(e) => setMaxRetries(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Retry Delay (s)">
+              <input
+                type="number"
+                step="0.5"
+                value={retryDelay}
+                onChange={(e) => setRetryDelay(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Reconnection Interval (s)">
+              <input
+                type="number"
+                step="0.5"
+                value={reconnDelay}
+                onChange={(e) => setReconnDelay(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Stale Data Threshold (s)">
+              <input
+                type="number"
+                value={staleThreshold}
+                onChange={(e) => setStaleThreshold(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <div className="flex items-end gap-4 pb-1.5">
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acqEnabled}
+                  onChange={(e) => setAcqEnabled(e.target.checked)}
+                  className="accent-ems-primary"
+                />
+                Acquisition Enabled
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={commQualityVal}
+                  onChange={(e) => setCommQualityVal(e.target.checked)}
+                  className="accent-ems-primary"
+                />
+                Quality Validation
+              </label>
             </div>
           </div>
-          <button type="submit" className="px-4 py-1.5 bg-ems-primary text-white text-sm font-medium rounded">
-            Save Acquisition Config
+          <button
+            type="submit"
+            className="px-4 py-2 text-sm font-medium bg-ems-primary hover:bg-ems-primary-hover text-white rounded-md transition-colors"
+          >
+            Save Acquisition Configuration
           </button>
         </form>
       )}
 
       {tab === 'measurements' && (
-        <div className="space-y-4">
-          <div className="bg-ems-panel border border-ems-border rounded p-4 space-y-3">
-            <h2 className="text-sm font-semibold">Measurement Configuration</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-              <div>
-                <label className="block text-xs font-medium mb-1">Minimum Expected Value</label>
-                <input type="number" step="0.01" value={minExpected} onChange={(e) => setMinExpected(e.target.value)} placeholder="e.g. 200" className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">Maximum Expected Value</label>
-                <input type="number" step="0.01" value={maxExpected} onChange={(e) => setMaxExpected(e.target.value)} placeholder="e.g. 260" className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-              </div>
-              <label className="flex items-center gap-2 text-sm mt-4">
-                <input type="checkbox" checked={outOfRangeVal} onChange={(e) => setOutOfRangeVal(e.target.checked)} />
-                <span>Out-of-Range Validation</span>
-              </label>
+        <div className="space-y-4 pt-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+              Latest Measurements
             </div>
+            <input
+              type="text"
+              value={searchParam}
+              onChange={(e) => setSearchParam(e.target.value)}
+              placeholder="Search parameters..."
+              className="px-3 py-1.5 text-xs bg-ems-surface border border-ems-border rounded-md focus:outline-none focus:border-ems-primary"
+            />
           </div>
-
-          <div className="bg-ems-panel border border-ems-border rounded overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50 border-b border-ems-border text-xs text-ems-muted">
+          <div className="overflow-x-auto border border-ems-border rounded-md">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-ems-bg/60 border-b border-ems-border text-ems-muted">
                 <tr>
-                  <th className="px-4 py-2.5">Parameter</th>
-                  <th className="px-4 py-2.5">Value</th>
-                  <th className="px-4 py-2.5">Quality</th>
-                  <th className="px-4 py-2.5">Measurement Timestamp (UTC)</th>
+                  <th className="px-3 py-2">Parameter</th>
+                  <th className="px-3 py-2">Value</th>
+                  <th className="px-3 py-2">Unit</th>
+                  <th className="px-3 py-2">Last Updated</th>
                 </tr>
               </thead>
               <tbody>
-                {readings.length === 0 ? (
+                {filteredReadings.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-6 text-center text-ems-muted">No measurements recorded yet.</td>
+                    <td colSpan={4} className="px-3 py-6 text-center text-ems-muted">
+                      No measurements available.
+                    </td>
                   </tr>
                 ) : (
-                  readings.map((r) => (
-                    <tr key={`${r.id}-${r.measured_at}`} className="border-b border-ems-border last:border-0">
-                      <td className="px-4 py-2.5 font-medium">{r.parameter_code}</td>
-                      <td className="px-4 py-2.5">{r.value} {r.unit}</td>
-                      <td className="px-4 py-2.5"><QualityBadge quality={r.quality} /></td>
-                      <td className="px-4 py-2.5 text-xs">{r.measured_at}</td>
+                  filteredReadings.map((r, i) => (
+                    <tr key={r.id || i} className="border-b border-ems-border last:border-0">
+                      <td className="px-3 py-2 font-medium">{r.parameter_name || r.parameter_code}</td>
+                      <td className="px-3 py-2">{r.value ?? '—'}</td>
+                      <td className="px-3 py-2">{r.unit || '—'}</td>
+                      <td className="px-3 py-2">{r.timestamp || '—'}</td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {tab === 'registers' && (
+        <div className="space-y-4 pt-4">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+              Register Mappings ({registers.length})
+            </div>
+            <Link
+              to={`/tenant/admin/devices/view/registers?deviceId=${id}`}
+              state={{ deviceId: id, deviceName: device.name }}
+              className="px-3 py-1.5 text-xs font-medium bg-ems-primary hover:bg-ems-primary-hover text-white rounded-md"
+            >
+              Manage Registers
+            </Link>
+          </div>
+          <div className="overflow-x-auto border border-ems-border rounded-md">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-ems-bg/60 border-b border-ems-border text-ems-muted">
+                <tr>
+                  <th className="px-3 py-2">Parameter</th>
+                  <th className="px-3 py-2">FC</th>
+                  <th className="px-3 py-2">Address</th>
+                  <th className="px-3 py-2">Data Type</th>
+                  <th className="px-3 py-2">Unit</th>
+                  <th className="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {registers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-6 text-center text-ems-muted">
+                      No register mappings configured.
+                    </td>
+                  </tr>
+                ) : (
+                  registers.map((reg) => (
+                    <tr key={reg.id} className="border-b border-ems-border last:border-0">
+                      <td className="px-3 py-2 font-medium">{reg.parameter_name || reg.parameter_code}</td>
+                      <td className="px-3 py-2">{String(reg.function_code).padStart(2, '0')}</td>
+                      <td className="px-3 py-2">{reg.address}</td>
+                      <td className="px-3 py-2">{reg.data_type}</td>
+                      <td className="px-3 py-2">{reg.unit || '—'}</td>
+                      <td className="px-3 py-2">
+                        <StatusText status={reg.is_enabled ? 'RUNNING' : 'STOPPED'} />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'gateway' && (
+        <div className="space-y-4 pt-4 text-sm">
+          <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+            Gateway & Communication Configuration
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-y-2.5 gap-x-8">
+            <div><span className="text-ems-muted">Gateway Name:</span> {device.endpoint_name || '—'}</div>
+            <div><span className="text-ems-muted">Connection Type:</span> {device.protocol || '—'}</div>
+            <div><span className="text-ems-muted">IP Address:</span> {device.host || '—'}</div>
+            <div><span className="text-ems-muted">Port:</span> {device.port || '—'}</div>
+            <div><span className="text-ems-muted">Slave ID:</span> {device.slave_id}</div>
+            <div><span className="text-ems-muted">Connection Timeout:</span> {device.connect_timeout_sec ?? '—'}</div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'activity' && (
+        <div className="py-8 text-center text-xs text-ems-muted border border-dashed border-ems-border rounded-md mt-4">
+          No recent device activity logs recorded.
         </div>
       )}
     </div>

@@ -1,5 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { FormField } from '../../../shared/components/forms/FormField';
+import { SearchableSelect } from '../../../shared/components/forms/SearchableSelect';
+import { PageHeader } from '../../../shared/components/layout/PageHeader';
 import { apiClient } from '../../../shared/services/apiClient';
 
 const DEFAULT_REG_COUNTS: Record<string, number> = {
@@ -14,13 +17,20 @@ const DEFAULT_REG_COUNTS: Record<string, number> = {
   FLOAT64: 4,
 };
 
+const inputCls =
+  'w-full px-3 py-1.5 text-sm bg-ems-surface border border-ems-border rounded-md focus:outline-none focus:border-ems-primary';
+
 export function DeviceRegistersPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id: paramId } = useParams<{ id: string }>();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const state = (location.state as { deviceId?: string; deviceName?: string } | null) ?? null;
+  const id = state?.deviceId || searchParams.get('deviceId') || paramId;
+
   const [mappings, setMappings] = useState<any[]>([]);
   const [parameterCode, setParameterCode] = useState('V_L1');
   const [parameterName, setParameterName] = useState('Phase L1 Voltage');
   const [category, setCategory] = useState('Voltage');
-  const [description, setDescription] = useState('');
   const [functionCode, setFunctionCode] = useState(3);
   const [addressFormat, setAddressFormat] = useState('ZERO_BASED');
   const [address, setAddress] = useState(0);
@@ -32,19 +42,18 @@ export function DeviceRegistersPage() {
   const [scalingDivisor, setScalingDivisor] = useState(1.0);
   const [offset, setOffset] = useState(0.0);
   const [decimalPrecision, setDecimalPrecision] = useState(2);
-  const [minValidValue, setMinValidValue] = useState<string>('');
-  const [maxValidValue, setMaxValidValue] = useState<string>('');
   const [unit, setUnit] = useState('V');
   const [isEnabled, setIsEnabled] = useState(true);
   const [pollingOverride, setPollingOverride] = useState<string>('');
-  const [testResult, setTestResult] = useState<string>('');
-  const [scanLength, setScanLength] = useState(20);
-  const [scanResult, setScanResult] = useState<{ protocol_address: number; values: number[]; response_time_ms: number } | null>(null);
   const [error, setError] = useState<string>('');
+  const [saving, setSaving] = useState(false);
 
   const loadMappings = () => {
     if (!id) return;
-    apiClient.get(`/tenant/admin/devices/${id}/registers`).then((res) => setMappings(res.data)).catch(() => {});
+    apiClient
+      .get(`/tenant/admin/devices/${id}/registers`)
+      .then((res) => setMappings(res.data))
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -58,54 +67,20 @@ export function DeviceRegistersPage() {
     }
   };
 
-  const handleScanBlock = async () => {
-    setError('');
-    setScanResult(null);
-    try {
-      const res = await apiClient.post(`/tenant/admin/devices/${id}/scan-block`, {
-        address: Number(address),
-        address_format: addressFormat,
-        length: Number(scanLength),
-        function_code: Number(functionCode),
-      });
-      setScanResult(res.data);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Block scan failed');
-    }
-  };
-
-  const handleTestRegister = async () => {
-    setError('');
-    setTestResult('');
-    try {
-      const res = await apiClient.post(`/tenant/admin/devices/${id}/test-register`, {
-        address: Number(address),
-        address_format: addressFormat,
-        count: Number(count),
-        function_code: Number(functionCode),
-        data_type: dataType,
-        byte_order: byteOrder,
-        word_order: wordOrder,
-        scaling_factor: Number(scalingMultiplier),
-        scaling_divisor: Number(scalingDivisor),
-      });
-      setTestResult(
-        `Addr ${res.data.protocol_address} | Raw: [${res.data.raw_registers.join(', ')}] → Decoded: ${res.data.decoded_value} ${unit} (${res.data.response_time_ms} ms)`
-      );
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Register test failed');
-    }
-  };
-
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
+    if (!id || saving) return;
+    if (Number(scalingDivisor) === 0) {
+      setError('Divisor cannot be zero.');
+      return;
+    }
     setError('');
+    setSaving(true);
     try {
       await apiClient.post(`/tenant/admin/devices/${id}/registers`, {
         parameter_code: parameterCode,
         parameter_name: parameterName || null,
         category,
-        description: description || null,
         function_code: Number(functionCode),
         address_format: addressFormat,
         address: Number(address),
@@ -118,238 +93,296 @@ export function DeviceRegistersPage() {
         scaling_divisor: Number(scalingDivisor),
         offset: Number(offset),
         decimal_precision: Number(decimalPrecision),
-        min_valid_value: minValidValue === '' ? null : Number(minValidValue),
-        max_valid_value: maxValidValue === '' ? null : Number(maxValidValue),
-        unit,
+        unit: unit || null,
         is_enabled: isEnabled,
-        polling_interval_override_sec: pollingOverride === '' ? null : Number(pollingOverride),
+        polling_interval_override_sec: pollingOverride ? Number(pollingOverride) : null,
       });
       loadMappings();
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Failed to save register mapping');
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <h1 className="text-lg font-semibold">Device Register Mapping</h1>
-      {error && <div className="p-2.5 text-sm bg-red-50 border border-red-200 text-ems-danger rounded">{error}</div>}
-      {testResult && <div className="p-2.5 text-sm bg-green-50 border border-green-200 text-ems-success rounded">{testResult}</div>}
+    <div className="space-y-6">
+      <PageHeader
+        title="Register Mapping"
+        description={
+          state?.deviceName
+            ? `Configure Modbus registers for ${state.deviceName}.`
+            : 'Configure Modbus registers to identify and acquire meter parameters.'
+        }
+      />
 
-      <div className="bg-ems-panel border border-ems-border rounded p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">ModScan32 Block Scanner</h2>
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-ems-muted">Length (1–125):</label>
-            <input
-              type="number"
-              min={1}
-              max={125}
-              value={scanLength}
-              onChange={(e) => setScanLength(Number(e.target.value))}
-              className="w-20 px-2 py-1 text-sm border border-ems-border rounded"
-            />
+      {error && (
+        <div className="p-3 text-xs bg-red-50 border border-ems-danger/30 text-[var(--status-disconnected)] rounded-md">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-6">
+        {/* Parameter Information */}
+        <div className="space-y-3 pb-5 border-b border-ems-border">
+          <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+            Parameter Information
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FormField label="Parameter Code" required>
+              <input
+                type="text"
+                value={parameterCode}
+                onChange={(e) => setParameterCode(e.target.value)}
+                className={inputCls}
+                required
+              />
+            </FormField>
+            <FormField label="Parameter Name" required>
+              <input
+                type="text"
+                value={parameterName}
+                onChange={(e) => setParameterName(e.target.value)}
+                className={inputCls}
+                required
+              />
+            </FormField>
+            <FormField label="Category">
+              <SearchableSelect
+                value={category}
+                options={[
+                  'Voltage',
+                  'Current',
+                  'Power',
+                  'Energy',
+                  'Frequency',
+                  'Power Quality',
+                  'Other',
+                ].map((c) => ({ value: c, label: c }))}
+                onChange={setCategory}
+                ariaLabel="Category"
+              />
+            </FormField>
+            <FormField label="Unit">
+              <input
+                type="text"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                className={inputCls}
+              />
+            </FormField>
+          </div>
+        </div>
+
+        {/* Modbus Configuration */}
+        <div className="space-y-3 pb-5 border-b border-ems-border">
+          <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+            Modbus Configuration
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FormField label="Function Code">
+              <SearchableSelect
+                value={functionCode}
+                options={[
+                  { value: 1, label: '01 - Coil Status' },
+                  { value: 2, label: '02 - Input Status' },
+                  { value: 3, label: '03 - Holding Register' },
+                  { value: 4, label: '04 - Input Register' },
+                ]}
+                onChange={(val) => setFunctionCode(Number(val))}
+                ariaLabel="Function Code"
+              />
+            </FormField>
+            <FormField label="Address Format">
+              <SearchableSelect
+                value={addressFormat}
+                options={[
+                  { value: 'ZERO_BASED', label: '0-Based' },
+                  { value: 'ONE_BASED', label: '1-Based' },
+                ]}
+                onChange={setAddressFormat}
+                ariaLabel="Address Format"
+              />
+            </FormField>
+            <FormField label="Register Address">
+              <input
+                type="number"
+                value={address}
+                onChange={(e) => setAddress(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Register Length">
+              <input
+                type="number"
+                min={1}
+                value={count}
+                onChange={(e) => setCount(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Data Type">
+              <SearchableSelect
+                value={dataType}
+                options={Object.keys(DEFAULT_REG_COUNTS).map((dt) => ({ value: dt, label: dt }))}
+                onChange={handleDataTypeChange}
+                ariaLabel="Data Type"
+              />
+            </FormField>
+            <FormField label="Byte Order">
+              <SearchableSelect
+                value={byteOrder}
+                options={[
+                  { value: 'BIG', label: 'Big' },
+                  { value: 'LITTLE', label: 'Little' },
+                ]}
+                onChange={setByteOrder}
+                ariaLabel="Byte Order"
+              />
+            </FormField>
+            <FormField label="Word Order">
+              <SearchableSelect
+                value={wordOrder}
+                options={[
+                  { value: 'BIG', label: 'Big (Ab Cd)' },
+                  { value: 'LITTLE', label: 'Little (Cd Ab)' },
+                ]}
+                onChange={setWordOrder}
+                ariaLabel="Word Order"
+              />
+            </FormField>
+          </div>
+        </div>
+
+        {/* Engineering Conversion & Acquisition */}
+        <div className="space-y-3 pb-5 border-b border-ems-border">
+          <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+            Engineering Conversion & Acquisition
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <FormField label="Multiplier">
+              <input
+                type="number"
+                step="any"
+                value={scalingMultiplier}
+                onChange={(e) => setScalingMultiplier(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Divisor">
+              <input
+                type="number"
+                step="any"
+                value={scalingDivisor}
+                onChange={(e) => setScalingDivisor(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Offset">
+              <input
+                type="number"
+                step="any"
+                value={offset}
+                onChange={(e) => setOffset(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Precision">
+              <input
+                type="number"
+                min={0}
+                value={decimalPrecision}
+                onChange={(e) => setDecimalPrecision(Number(e.target.value))}
+                className={inputCls}
+              />
+            </FormField>
+            <FormField label="Polling Override (s)">
+              <input
+                type="number"
+                value={pollingOverride}
+                onChange={(e) => setPollingOverride(e.target.value)}
+                placeholder="Device default"
+                className={inputCls}
+              />
+            </FormField>
+            <div className="flex items-end pb-1.5">
+              <label className="flex items-center gap-2 text-xs font-medium text-ems-text cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isEnabled}
+                  onChange={(e) => setIsEnabled(e.target.checked)}
+                  className="rounded border-ems-border accent-ems-primary"
+                />
+                Enabled
+              </label>
+            </div>
+          </div>
+
+          <div>
             <button
-              type="button"
-              onClick={handleScanBlock}
-              className="px-3 py-1 text-xs bg-ems-primary text-white rounded font-medium"
+              type="submit"
+              disabled={saving || !id}
+              className="px-4 py-1.5 text-sm font-medium bg-ems-primary hover:bg-ems-primary-hover text-white rounded-md disabled:opacity-50 transition-colors"
             >
-              Scan Block
+              {saving ? 'Saving...' : '+ Add Mapping'}
             </button>
           </div>
         </div>
-        {scanResult && (
-          <div className="space-y-2">
-            <div className="text-xs text-ems-muted">
-              Response in {scanResult.response_time_ms} ms (starting at protocol address {scanResult.protocol_address})
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 font-mono text-xs bg-gray-50 p-2 rounded border border-ems-border max-h-48 overflow-y-auto">
-              {scanResult.values.map((val, idx) => (
-                <div key={idx} className="px-1.5 py-0.5">
-                  {String(scanResult.protocol_address + idx).padStart(5, '0')}: &lt;{val}&gt;
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <form onSubmit={handleSave} className="space-y-4">
-        <div className="bg-ems-panel border border-ems-border rounded p-4 space-y-3">
-          <h2 className="text-sm font-semibold">1. Parameter Information</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-xs font-medium mb-1">Parameter Code</label>
-              <input required value={parameterCode} onChange={(e) => setParameterCode(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Parameter Name</label>
-              <input value={parameterName} onChange={(e) => setParameterName(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded">
-                <option value="Voltage">Voltage</option>
-                <option value="Current">Current</option>
-                <option value="Power">Power</option>
-                <option value="Energy">Energy</option>
-                <option value="Frequency">Frequency</option>
-                <option value="Power Factor">Power Factor</option>
-                <option value="Temperature">Temperature</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Unit</label>
-              <input value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Description</label>
-            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-          </div>
-        </div>
-
-        <div className="bg-ems-panel border border-ems-border rounded p-4 space-y-3">
-          <h2 className="text-sm font-semibold">2. Modbus Configuration</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-xs font-medium mb-1">Function Code</label>
-              <select value={functionCode} onChange={(e) => setFunctionCode(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded">
-                <option value={1}>01 - Coil Status</option>
-                <option value={2}>02 - Input Status</option>
-                <option value={3}>03 - Holding Register</option>
-                <option value={4}>04 - Input Register</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Address Format</label>
-              <select value={addressFormat} onChange={(e) => setAddressFormat(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded">
-                <option value="ZERO_BASED">0-Based (Protocol)</option>
-                <option value="ONE_BASED">1-Based (ModScan)</option>
-                <option value="MODBUS_REF">Modbus Ref (40001)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Register Address</label>
-              <input type="number" min={0} max={65536} value={address} onChange={(e) => setAddress(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" required />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Register Length</label>
-              <input type="number" min={1} max={125} value={count} onChange={(e) => setCount(Number(e.target.value))} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" required />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Data Type</label>
-              <select value={dataType} onChange={(e) => handleDataTypeChange(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded">
-                <option value="BOOL">BOOL (1 bit)</option>
-                <option value="INT16">INT16</option>
-                <option value="UINT16">UINT16</option>
-                <option value="INT32">INT32</option>
-                <option value="UINT32">UINT32</option>
-                <option value="FLOAT32">FLOAT32</option>
-                <option value="INT64">INT64</option>
-                <option value="UINT64">UINT64</option>
-                <option value="FLOAT64">FLOAT64</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Byte Order</label>
-              <select value={byteOrder} onChange={(e) => setByteOrder(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded">
-                <option value="BIG">BIG</option>
-                <option value="LITTLE">LITTLE</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Word Order</label>
-              <select value={wordOrder} onChange={(e) => setWordOrder(e.target.value)} className="w-full px-3 py-1.5 text-sm border border-ems-border rounded">
-                <option value="BIG">BIG (AB CD)</option>
-                <option value="LITTLE">LITTLE (CD AB)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-ems-panel border border-ems-border rounded p-4 space-y-3">
-          <h2 className="text-sm font-semibold">3. Engineering Conversion</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-            <div>
-              <label className="block text-xs font-medium mb-1">Multiplier</label>
-              <input type="number" step="0.0001" value={scalingMultiplier} onChange={(e) => setScalingMultiplier(Number(e.target.value))} className="w-full px-2 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Divisor</label>
-              <input type="number" step="0.0001" value={scalingDivisor} onChange={(e) => setScalingDivisor(Number(e.target.value))} className="w-full px-2 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Offset</label>
-              <input type="number" step="0.01" value={offset} onChange={(e) => setOffset(Number(e.target.value))} className="w-full px-2 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Precision</label>
-              <input type="number" min={0} max={8} value={decimalPrecision} onChange={(e) => setDecimalPrecision(Number(e.target.value))} className="w-full px-2 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Min Valid</label>
-              <input type="number" step="0.01" value={minValidValue} onChange={(e) => setMinValidValue(e.target.value)} placeholder="—" className="w-full px-2 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Max Valid</label>
-              <input type="number" step="0.01" value={maxValidValue} onChange={(e) => setMaxValidValue(e.target.value)} placeholder="—" className="w-full px-2 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-ems-panel border border-ems-border rounded p-4 space-y-3">
-          <h2 className="text-sm font-semibold">4. Acquisition Settings</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
-              <span>Enabled for Acquisition</span>
-            </label>
-            <div>
-              <label className="block text-xs font-medium mb-1">Polling Interval Override (sec)</label>
-              <input type="number" min={1} max={3600} value={pollingOverride} onChange={(e) => setPollingOverride(e.target.value)} placeholder="Use device default" className="w-full px-3 py-1.5 text-sm border border-ems-border rounded" />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex gap-3">
-          <button type="button" onClick={handleTestRegister} className="px-4 py-1.5 text-sm border border-ems-border rounded hover:bg-gray-50 font-medium">
-            Test Register
-          </button>
-          <button type="submit" className="px-4 py-1.5 bg-ems-primary hover:bg-ems-primary-hover text-white text-sm font-medium rounded">
-            Save Mapping
-          </button>
-        </div>
       </form>
 
-      <div className="bg-ems-panel border border-ems-border rounded overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-gray-50 border-b border-ems-border text-xs text-ems-muted">
-            <tr>
-              <th className="px-4 py-2.5">Parameter</th>
-              <th className="px-4 py-2.5">Category</th>
-              <th className="px-4 py-2.5">FC</th>
-              <th className="px-4 py-2.5">Address</th>
-              <th className="px-4 py-2.5">Type</th>
-              <th className="px-4 py-2.5">Unit</th>
-              <th className="px-4 py-2.5">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mappings.map((m) => (
-              <tr key={m.id} className="border-b border-ems-border last:border-0">
-                <td className="px-4 py-2.5 font-medium">{m.parameter_code}</td>
-                <td className="px-4 py-2.5">{m.category}</td>
-                <td className="px-4 py-2.5">{m.function_code}</td>
-                <td className="px-4 py-2.5">{m.address}</td>
-                <td className="px-4 py-2.5">{m.data_type}</td>
-                <td className="px-4 py-2.5">{m.unit}</td>
-                <td className="px-4 py-2.5">{m.is_enabled ? 'Enabled' : 'Disabled'}</td>
+      {/* Configured Registers Table */}
+      <div className="space-y-3">
+        <div className="text-xs font-semibold capitalize tracking-wide text-ems-muted">
+          Configured Registers ({mappings.length})
+        </div>
+        <div className="overflow-x-auto border border-ems-border rounded-md">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-ems-bg/60 border-b border-ems-border text-ems-muted">
+              <tr>
+                <th className="px-3 py-2">Parameter</th>
+                <th className="px-3 py-2">Category</th>
+                <th className="px-3 py-2">FC</th>
+                <th className="px-3 py-2">Address</th>
+                <th className="px-3 py-2">Type</th>
+                <th className="px-3 py-2">Unit</th>
+                <th className="px-3 py-2">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {mappings.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-3 py-6 text-center text-ems-muted">
+                    No register mappings configured yet.
+                  </td>
+                </tr>
+              ) : (
+                mappings.map((m) => (
+                  <tr key={m.id} className="border-b border-ems-border last:border-0">
+                    <td className="px-3 py-2 font-medium text-ems-text">
+                      {m.parameter_name || m.parameter_code}
+                    </td>
+                    <td className="px-3 py-2">{m.category}</td>
+                    <td className="px-3 py-2">{String(m.function_code).padStart(2, '0')}</td>
+                    <td className="px-3 py-2">{m.address}</td>
+                    <td className="px-3 py-2">{m.data_type}</td>
+                    <td className="px-3 py-2">{m.unit || '—'}</td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={
+                          m.is_enabled
+                            ? 'text-[var(--status-connected)] font-medium'
+                            : 'text-[var(--status-stopped)] font-medium'
+                        }
+                      >
+                        {m.is_enabled ? 'Enabled' : 'Disabled'}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

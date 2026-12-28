@@ -1,39 +1,56 @@
 import { useEffect, useState } from 'react';
+import { KpiCard } from '../../../shared/components/dashboard/KpiCard';
+import { KpiGrid } from '../../../shared/components/dashboard/KpiGrid';
 import { apiClient } from '../../../shared/services/apiClient';
+import { EnergyPerformance } from '../devices/components/details/EnergyPerformance';
+
+interface TenantAdminStats {
+  total_sites?: number;
+  total_devices: number;
+  connected_devices: number;
+  active_acquisition: number;
+}
 
 export function AdminDashboardPage() {
-  const [stats, setStats] = useState({
+  const [stats, setStats] = useState<TenantAdminStats>({
     total_devices: 0,
     connected_devices: 0,
-    disconnected_devices: 0,
     active_acquisition: 0,
   });
 
   useEffect(() => {
-    apiClient.get('/tenant/admin/dashboard').then((res) => setStats(res.data)).catch(() => {});
+    apiClient
+      .get<TenantAdminStats>('/tenant/admin/dashboard')
+      .then((res) => setStats(res.data))
+      .catch(() => {});
   }, []);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-semibold">Tenant Admin Dashboard</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-ems-panel border border-ems-border rounded p-4">
-          <div className="text-xs text-ems-muted">Total Devices</div>
-          <div className="text-2xl font-semibold mt-1">{stats.total_devices}</div>
-        </div>
-        <div className="bg-ems-panel border border-ems-border rounded p-4">
-          <div className="text-xs text-ems-muted">Connected Devices</div>
-          <div className="text-2xl font-semibold text-ems-success mt-1">{stats.connected_devices}</div>
-        </div>
-        <div className="bg-ems-panel border border-ems-border rounded p-4">
-          <div className="text-xs text-ems-muted">Disconnected Devices</div>
-          <div className="text-2xl font-semibold text-ems-danger mt-1">{stats.disconnected_devices}</div>
-        </div>
-        <div className="bg-ems-panel border border-ems-border rounded p-4">
-          <div className="text-xs text-ems-muted">Active Acquisition</div>
-          <div className="text-2xl font-semibold text-ems-primary mt-1">{stats.active_acquisition}</div>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <KpiGrid columns={4}>
+        <KpiCard
+          title="Total Sites"
+          value={stats.total_sites ?? '—'}
+          description="Registered sites"
+        />
+        <KpiCard
+          title="Total Devices"
+          value={stats.total_devices}
+          description="Registered meters"
+        />
+        <KpiCard
+          title="Connected Devices"
+          value={stats.connected_devices}
+          description="Currently online"
+        />
+        <KpiCard
+          title="Active Acquisition"
+          value={stats.active_acquisition}
+          description="Acquiring data"
+        />
+      </KpiGrid>
+
+      <EnergyPerformance />
     </div>
   );
 }

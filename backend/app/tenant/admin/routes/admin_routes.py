@@ -135,17 +135,190 @@ async def create_endpoint(
     return ep
 
 
-@router.get("/devices", response_model=list[DeviceOut])
-async def list_devices(
+def _split_csv(val: str | None) -> list[str]:
+    if not val:
+        return []
+    return [v.strip() for v in val.split(",") if v.strip()]
+
+
+@router.get("/devices/filter-options")
+async def get_device_filter_options(
     current_user: User = Depends(require_tenant_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    res = await db.execute(
-        select(Device)
-        .where(Device.tenant_id == current_user.tenant_id)
-        .order_by(Device.created_at.desc())
-    )
+    tid = current_user.tenant_id
+    mfg_rows = (
+        await db.execute(
+            select(Manufacturer.id, Manufacturer.name)
+            .join(Device, Device.manufacturer_id == Manufacturer.id)
+            .where(Device.tenant_id == tid)
+            .distinct()
+            .order_by(Manufacturer.name)
+        )
+    ).all()
+    model_rows = (
+        await db.execute(
+            select(DeviceModel.id, DeviceModel.name, DeviceModel.manufacturer_id)
+            .join(Device, Device.device_model_id == DeviceModel.id)
+            .where(Device.tenant_id == tid)
+            .distinct()
+            .order_by(DeviceModel.name)
+        )
+    ).all()
+    profiles = (
+        await db.execute(
+            select(Device.meter_profile)
+            .where(Device.tenant_id == tid, Device.meter_profile.isnot(None))
+            .distinct()
+            .order_by(Device.meter_profile)
+        )
+    ).scalars().all()
+    statuses = (
+        await db.execute(
+            select(Device.device_status)
+            .where(Device.tenant_id == tid, Device.device_status.isnot(None))
+            .distinct()
+            .order_by(Device.device_status)
+        )
+    ).scalars().all()
+    intervals = (
+        await db.execute(
+            select(Device.polling_interval_sec)
+            .where(Device.tenant_id == tid)
+            .distinct()
+            .order_by(Device.polling_interval_sec)
+        )
+    ).scalars().all()
+    slave_ids = (
+        await db.execute(
+            select(Device.slave_id)
+            .where(Device.tenant_id == tid)
+            .distinct()
+            .order_by(Device.slave_id)
+        )
+    ).scalars().all()
+    sites = (
+        await db.execute(
+            select(Device.site)
+            .where(Device.tenant_id == tid, Device.site.isnot(None))
+            .distinct()
+            .order_by(Device.site)
+        )
+    ).scalars().all()
+
+    return {
+        "manufacturers": [{"id": str(r.id), "name": r.name} for r in mfg_rows],
+        "device_models": [
+            {"id": str(r.id), "name": r.name, "manufacturer_id": str(r.manufacturer_id)}
+            for r in model_rows
+        ],
+        "meter_profiles": [{"value": p, "label": p} for p in profiles],
+        "device_statuses": [{"value": s, "label": s} for s in statuses],
+        "acquisition_enabled": [
+            {"value": "true", "label": "Enabled"},
+            {"value": "false", "label": "Disabled"},
+        ],
+        "polling_intervals": [{"value": str(i), "label": f"{i} seconds"} for i in intervals],
+        "slave_ids": [{"value": str(s), "label": str(s)} for s in slave_ids],
+        "sites": [{"value": s, "label": s} for s in sites],
+        "freshness": [
+            {"value": "Fresh", "label": "Fresh"},
+            {"value": "Stale", "label": "Stale"},
+            {"value": "Never Read", "label": "Never Read"},
+        ],
+    }
+
+
+@router.get("/devices", response_model=list[DeviceOut])
+async def list_devices(
+    search: str | None = None,
+    manufacturer_ids: str | None = None,
+    device_model_ids: str | None = None,
+    meter_profiles: str | None = None,
+    device_statuses: str | None = None,
+    acquisition_enabled: str | None = None,
+    polling_intervals: str | None = None,
+    slave_ids: str | None = None,
+    sites: str | None = None,
+    connection_statuses: str | None = None,
+    acquisition_statuses: str | None = None,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(Device).where(Device.tenant_id == current_user.tenant_id)
+
+    if search and search.strip():
+        q = f"%{search.strip()}%"
+        stmt = stmt.where(
+            (Device.name.ilike(q)) | (Device.code.ilike(q)) | (Device.serial_number.ilike(q))
+        )
+
+    mfg_list = _split_csv(manufacturer_ids)
+    if mfg_list:
+        stmt = stmt.where(Device.manufacturer_id.in_(mfg_list))
+
+    mdl_list = _split_csv(device_model_ids)
+    if mdl_list:
+        stmt = stmt.where(Device.device_model_id.in_(mdl_list))
+
+    prof_list = _split_csv(meter_profiles)
+    if prof_list:
+        stmt = stmt.where(Device.meter_profile.in_(prof_list))
+
+    stat_list = _split_csv(device_statuses)
+    if stat_list:
+        stmt = stmt.where(Device.device_status.in_(stat_list))
+
+    acq_en_list = _split_csv(acquisition_enabled)
+    if acq_en_list:
+        bools = [v.lower() == "true" for v in acq_en_list]
+        stmt = stmt.where(Device.acquisition_enabled.in_(bools))
+
+    int_list = [int(v) for v in _split_csv(polling_intervals) if v.isdigit()]
+    if int_list:
+        stmt = stmt.where(Device.polling_interval_sec.in_(int_list))
+
+    slave_list = [int(v) for v in _split_csv(slave_ids) if v.isdigit()]
+    if slave_list:
+        stmt = stmt.where(Device.slave_id.in_(slave_list))
+
+    site_list = _split_csv(sites)
+    if site_list:
+        stmt = stmt.where(Device.site.in_(site_list))
+
+    conn_list = _split_csv(connection_statuses)
+    if conn_list:
+        stmt = stmt.where(Device.connection_status.in_(conn_list))
+
+    acq_stat_list = _split_csv(acquisition_statuses)
+    if acq_stat_list:
+        stmt = stmt.where(Device.acquisition_status.in_(acq_stat_list))
+
+    res = await db.execute(stmt.order_by(Device.created_at.desc()))
     return res.scalars().all()
+
+
+class BulkDeletePayload(BaseModel):
+    ids: list[str]
+
+
+@router.post("/devices/bulk-delete")
+async def bulk_delete_devices(
+    payload: BulkDeletePayload,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    if not payload.ids:
+        return {"deleted": 0}
+    from sqlalchemy import delete as sql_delete
+    res = await db.execute(
+        sql_delete(Device).where(
+            Device.tenant_id == current_user.tenant_id,
+            Device.id.in_(payload.ids),
+        )
+    )
+    await db.commit()
+    return {"deleted": res.rowcount or 0}
 
 
 @router.post("/devices", response_model=DeviceOut, status_code=status.HTTP_201_CREATED)

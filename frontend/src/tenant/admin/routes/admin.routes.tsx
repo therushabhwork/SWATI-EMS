@@ -29,6 +29,7 @@ export const tenantAdminRoutes: RouteObject[] = [
       { path: 'devices/create', element: <DeviceCreatePage /> },
       { path: 'devices/:id', element: <DeviceDetailsPage /> },
       { path: 'devices/:id/edit', element: <Placeholder title="Edit Device" /> },
+      { path: 'devices/view/registers', element: <DeviceRegistersPage /> },
       { path: 'devices/:id/registers', element: <DeviceRegistersPage /> },
       { path: 'devices/:id/communication', element: <Placeholder title="Communication Settings" /> },
       { path: 'acquisition', element: <LiveMonitoringPage /> },

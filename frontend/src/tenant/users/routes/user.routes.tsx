@@ -3,6 +3,7 @@ import { ProtectedRoute } from '../../../shared/components/ProtectedRoute';
 import { HistoricalReadingsPage } from '../../admin/pages/HistoricalReadingsPage';
 import { LiveMonitoringPage } from '../../admin/pages/LiveMonitoringPage';
 import { TenantUserLayout } from '../layouts/TenantUserLayout';
+import { UserDashboardPage } from '../pages/UserDashboardPage';
 
 const Placeholder = ({ title }: { title: string }) => (
   <div className="bg-ems-panel border border-ems-border rounded p-4">
@@ -19,7 +20,7 @@ export const tenantUserRoutes: RouteObject[] = [
       </ProtectedRoute>
     ),
     children: [
-      { path: 'dashboard', element: <LiveMonitoringPage /> },
+      { path: 'dashboard', element: <UserDashboardPage /> },
       { path: 'devices', element: <LiveMonitoringPage /> },
       { path: 'devices/:id', element: <Placeholder title="Device Details" /> },
       { path: 'monitoring', element: <LiveMonitoringPage /> },
