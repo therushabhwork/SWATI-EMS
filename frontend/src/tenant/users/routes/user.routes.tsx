@@ -5,6 +5,7 @@ import { LiveMonitoringPage } from '../../admin/pages/LiveMonitoringPage';
 import { TenantUserLayout } from '../layouts/TenantUserLayout';
 import { UserDashboardPage } from '../pages/UserDashboardPage';
 import { UserDeviceCreatePage } from '../pages/UserDeviceCreatePage';
+import { UserDevicesPage } from '../pages/UserDevicesPage';
 import { UserHistoricalReadingsPage } from '../pages/UserHistoricalReadingsPage';
 
 const Placeholder = ({ title }: { title: string }) => (
@@ -17,7 +18,7 @@ const tenantUserChildren: RouteObject[] = [
   { path: 'dashboard', element: <UserDashboardPage /> },
   { path: 'profile', element: <Placeholder title="User Profile" /> },
   { path: 'security', element: <Placeholder title="Account Security" /> },
-  { path: 'devices', element: <LiveMonitoringPage /> },
+  { path: 'devices', element: <UserDevicesPage /> },
   { path: 'devices/create', element: <UserDeviceCreatePage /> },
   { path: 'devices/:id', element: <Placeholder title="Device Details" /> },
   { path: 'monitoring', element: <LiveMonitoringPage /> },
@@ -36,7 +37,7 @@ export const tenantUserRoutes: RouteObject[] = [
     children: tenantUserChildren,
   },
   {
-    path: '/app',
+    path: '/cu',
     element: (
       <ProtectedRoute allowedRoles={['TENANT_USER', 'TENANT_ADMIN', 'SUPER_ADMIN']}>
         <TenantUserLayout />

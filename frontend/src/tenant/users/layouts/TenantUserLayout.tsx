@@ -6,22 +6,22 @@ const tenantUserSections: NavSection[] = [
   {
     title: 'Main',
     icon: Home,
-    items: [{ to: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+    items: [{ to: '/cu/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
   },
   {
     title: 'Energy & Monitoring',
     icon: Zap,
     items: [
-      { to: '/app/monitoring', label: 'Live Monitoring', icon: Activity },
-      { to: '/app/readings', label: 'Historical Readings', icon: History },
+      { to: '/cu/monitoring', label: 'Live Monitoring', icon: Activity },
+      { to: '/cu/readings', label: 'Historical Readings', icon: History },
     ],
   },
   {
     title: 'Assets & Reports',
     icon: FolderKanban,
     items: [
-      { to: '/app/devices', label: 'Devices', icon: Cpu },
-      { to: '/app/reports', label: 'Reports', icon: FileBarChart2 },
+      { to: '/cu/devices', label: 'Devices', icon: Cpu },
+      { to: '/cu/reports', label: 'Reports', icon: FileBarChart2 },
     ],
   },
 ];

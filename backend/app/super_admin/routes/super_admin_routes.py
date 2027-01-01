@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -593,11 +593,15 @@ async def create_company(
 
 @router.get("/ingestion-monitoring")
 async def get_ingestion_monitoring(
+    request: Request,
     _: User = Depends(require_super_admin),
     db: AsyncSession = Depends(get_db),
 ):
     from sqlalchemy import text
-    from app.modules.acquisition.workers.acquisition_manager import acquisition_manager
+
+    acquisition_manager = getattr(request.app.state, "acquisition_manager", None)
+    if acquisition_manager is None:
+        raise HTTPException(status_code=503, detail="Acquisition manager not initialized")
 
     metrics = acquisition_manager.pipeline.repository.get_metrics()
     pg_connected = True

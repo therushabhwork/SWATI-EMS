@@ -24,6 +24,7 @@ async def lifespan(app: FastAPI):
     db_ok = await check_database_health()
     logger.info("PostgreSQL initial connectivity: %s", "OK" if db_ok else "FAILED")
     acq_manager = AcquisitionManager()
+    app.state.acquisition_manager = acq_manager
     await acq_manager.start()
     yield
     logger.info("Shutting down %s; stopping acquisition and disposing database engine pool...", settings.APP_NAME)
