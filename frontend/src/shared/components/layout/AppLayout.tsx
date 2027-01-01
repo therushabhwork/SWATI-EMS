@@ -1,4 +1,5 @@
 import { ReactNode, useState } from 'react';
+import { useTheme } from '../../hooks/useTheme';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -47,7 +48,7 @@ export function AppLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [topbarProfileOpen, setTopbarProfileOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const { isDark: darkMode, toggleTheme } = useTheme();
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const location = useLocation();
   const navigate = useNavigate();
@@ -193,7 +194,7 @@ export function AppLayout({
             </div>
             <button
               type="button"
-              onClick={() => setDarkMode((p) => !p)}
+              onClick={toggleTheme}
               className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-ems-text hover:bg-ems-bg"
             >
               <span className="flex items-center gap-2">
@@ -363,7 +364,7 @@ export function AppLayout({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDarkMode((p) => !p)}
+                    onClick={toggleTheme}
                     className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-ems-text hover:bg-ems-bg"
                   >
                     <span className="flex items-center gap-2">

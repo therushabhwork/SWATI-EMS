@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../shared/components/layout/PageHeader';
+import { AdvancedFiltersDrawer } from '../../../shared/components/readings/AdvancedFiltersDrawer';
+import { AppliedFilterChips } from '../../../shared/components/readings/AppliedFilterChips';
 import { Pagination } from '../../../shared/components/tables/Pagination';
+import { useReadingFilters } from '../../../shared/hooks/useReadingFilters';
 import { apiClient } from '../../../shared/services/apiClient';
 import { HistoricalReadingCard } from '../readings/components/HistoricalReadingCard';
-import { HistoricalReadingFilters } from '../readings/components/HistoricalReadingFilters';
 import { HistoricalReadingTimeline } from '../readings/components/HistoricalReadingTimeline';
 import { HistoricalReadingViewSwitcher } from '../readings/components/HistoricalReadingViewSwitcher';
 import {
@@ -13,24 +16,38 @@ import {
 
 const PAGE_SIZE = 10;
 
-export function HistoricalReadingsPage() {
+export function HistoricalReadingsPage({ apiPrefix = '/tenant/admin' }: { apiPrefix?: string } = {}) {
   const [readings, setReadings] = useState<HistoricalReadingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [view, setView] = useState<ReadingViewMode>('cards');
-
-  const [search, setSearch] = useState('');
-  const [site, setSite] = useState('');
-  const [meter, setMeter] = useState('');
-  const [quality, setQuality] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
   const [page, setPage] = useState(1);
+  const [filterOptions, setFilterOptions] = useState({
+    meters: [],
+    parameters: [],
+    units: [],
+    qualities: [],
+  });
+  const {
+    applied,
+    draft,
+    setDraft,
+    drawerOpen,
+    openDrawer,
+    closeDrawer,
+    applyDraft,
+    clearAll,
+    removeFilter,
+    activeCount,
+    toQueryParams,
+  } = useReadingFilters();
 
   const loadReadings = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get<HistoricalReadingItem[]>('/tenant/admin/readings?limit=100');
+      const res = await apiClient.get<HistoricalReadingItem[]>(`${apiPrefix}/readings`, {
+        params: toQueryParams(applied),
+      });
       setReadings(res.data);
       setError('');
     } catch (err: any) {
@@ -38,11 +55,26 @@ export function HistoricalReadingsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiPrefix, applied, toQueryParams]);
 
   useEffect(() => {
     loadReadings();
   }, [loadReadings]);
+
+  useEffect(() => {
+    apiClient
+      .get(`${apiPrefix}/readings/filter-options`)
+      .then((res) => setFilterOptions(res.data))
+      .catch(() => {});
+  }, [apiPrefix]);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [site] = useState('');
+  const [meter] = useState('');
+  const [quality] = useState('');
+  const [startDate] = useState('');
+  const [endDate] = useState('');
 
   const { siteOptions, meterOptions, qualityOptions } = useMemo(() => {
     const sites = new Set<string>();
@@ -99,12 +131,7 @@ export function HistoricalReadingsPage() {
   };
 
   const resetFilters = () => {
-    setSearch('');
-    setSite('');
-    setMeter('');
-    setQuality('');
-    setStartDate('');
-    setEndDate('');
+    clearAll();
     setPage(1);
   };
 
@@ -114,51 +141,70 @@ export function HistoricalReadingsPage() {
         title="Historical Readings"
         description="View and analyze historical meter measurements"
         actions={
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="px-3.5 py-2 text-xs font-medium bg-ems-surface border border-ems-border rounded-md hover:bg-ems-bg transition-colors"
-          >
-            Export CSV
-          </button>
+          <div className="flex items-center gap-2">
+            {searchOpen ? (
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-ems-surface border border-ems-border rounded-full">
+                <Search className="w-3.5 h-3.5 text-ems-muted" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search..."
+                  autoFocus
+                  className="w-32 sm:w-44 text-xs bg-transparent outline-none text-ems-text"
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search readings"
+                className="p-2 bg-ems-surface border border-ems-border rounded-md text-ems-text hover:bg-ems-bg transition-colors"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-ems-surface border border-ems-border rounded-md text-ems-text hover:bg-ems-bg transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filters{activeCount > 0 ? ` (${activeCount})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="px-3.5 py-2 text-xs font-medium bg-ems-surface border border-ems-border rounded-md hover:bg-ems-bg transition-colors"
+            >
+              Export CSV
+            </button>
+          </div>
         }
       />
 
-      <HistoricalReadingFilters
-        search={search}
-        site={site}
-        meter={meter}
-        quality={quality}
-        startDate={startDate}
-        endDate={endDate}
-        siteOptions={siteOptions}
-        meterOptions={meterOptions}
-        qualityOptions={qualityOptions}
-        onSearchChange={(v) => {
-          setSearch(v);
+      <AppliedFilterChips filters={applied} onRemove={removeFilter} onClearAll={clearAll} />
+
+      <AdvancedFiltersDrawer
+        open={drawerOpen}
+        draft={draft}
+        options={filterOptions}
+        onChange={(next) => {
+          setDraft(next);
           setPage(1);
         }}
-        onSiteChange={(v) => {
-          setSite(v);
+        onApply={() => {
+          applyDraft();
           setPage(1);
         }}
-        onMeterChange={(v) => {
-          setMeter(v);
+        onClear={() => {
+          clearAll();
           setPage(1);
         }}
-        onQualityChange={(v) => {
-          setQuality(v);
-          setPage(1);
-        }}
-        onStartDateChange={(v) => {
-          setStartDate(v);
-          setPage(1);
-        }}
-        onEndDateChange={(v) => {
-          setEndDate(v);
-          setPage(1);
-        }}
-        onReset={resetFilters}
+        onClose={closeDrawer}
       />
 
       <div className="flex items-center justify-between pt-1">

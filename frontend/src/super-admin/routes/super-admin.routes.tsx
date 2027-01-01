@@ -10,6 +10,7 @@ import { PlatformUsersPage } from '../departments/pages/PlatformUsersPage';
 import { SuperAdminCreateUserPage } from '../departments/pages/SuperAdminCreateUserPage';
 import { UserDetailsPage } from '../departments/pages/UserDetailsPage';
 import { SuperAdminDashboardPage } from '../pages/SuperAdminDashboardPage';
+import { IngestionMonitoringPage } from '../pages/IngestionMonitoringPage';
 
 const Placeholder = ({ title }: { title: string }) => (
   <div className="bg-ems-panel border border-ems-border rounded p-4">
@@ -19,6 +20,7 @@ const Placeholder = ({ title }: { title: string }) => (
 
 const superAdminChildren: RouteObject[] = [
   { path: 'dashboard', element: <SuperAdminDashboardPage /> },
+  { path: 'ingestion-monitoring', element: <IngestionMonitoringPage /> },
   { path: 'companies', element: <CompaniesPage /> },
   { path: 'companies/create', element: <CompanyProvisioningPage /> },
   { path: 'companies/details', element: <CompanyDetailsPage /> },

@@ -5,6 +5,7 @@ import { LiveMonitoringPage } from '../../admin/pages/LiveMonitoringPage';
 import { TenantUserLayout } from '../layouts/TenantUserLayout';
 import { UserDashboardPage } from '../pages/UserDashboardPage';
 import { UserDeviceCreatePage } from '../pages/UserDeviceCreatePage';
+import { UserHistoricalReadingsPage } from '../pages/UserHistoricalReadingsPage';
 
 const Placeholder = ({ title }: { title: string }) => (
   <div className="bg-ems-panel border border-ems-border rounded p-4">
@@ -20,7 +21,7 @@ const tenantUserChildren: RouteObject[] = [
   { path: 'devices/create', element: <UserDeviceCreatePage /> },
   { path: 'devices/:id', element: <Placeholder title="Device Details" /> },
   { path: 'monitoring', element: <LiveMonitoringPage /> },
-  { path: 'readings', element: <HistoricalReadingsPage /> },
+  { path: 'readings', element: <UserHistoricalReadingsPage /> },
   { path: 'reports', element: <Placeholder title="Reports" /> },
 ];
 

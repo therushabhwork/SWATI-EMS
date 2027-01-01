@@ -48,6 +48,38 @@
   --ems-danger: var(--color-danger);
 }
 
+[data-theme='dark'] {
+  --color-primary: #48802F;
+  --color-primary-hover: #1D7A45;
+  --color-primary-light: #163B2A;
+
+  --color-background: #0F0F0F;
+  --color-surface: #0F0F0F;
+
+  --color-text: #F4F4F4;
+  --color-text-secondary: #A7B8AE;
+  --color-border: #cecece21;
+
+  --color-success: #36B37E;
+  --color-warning: #F2B84B;
+  --color-danger: #F0716B;
+
+  --status-connected: #36B37E;
+  --status-disconnected: #F0716B;
+  --status-running: #36B37E;
+  --status-stopped: #879A91;
+  --status-pending: #F2B84B;
+  --status-error: #F0716B;
+
+  --color-accent: #66C98A;
+  --color-nav-selected: #163B2A;
+  --color-input-bg: #0D1B18;
+  --color-input-border: #345047;
+  --color-table-header-bg: #13231F;
+  --color-hover-bg: #192D26;
+  --color-disabled-text: #71847A;
+}
+
 @layer base {
   html,
   body {

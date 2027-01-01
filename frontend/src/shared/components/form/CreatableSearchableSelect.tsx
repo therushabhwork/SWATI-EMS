@@ -75,7 +75,7 @@ export function CreatableSearchableSelect({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full h-9 px-3 text-left text-sm bg-white border border-ems-border rounded flex items-center justify-between gap-2 disabled:opacity-50"
+        className="w-full h-9 px-3 text-left text-sm bg-ems-surface border border-ems-border rounded flex items-center justify-between gap-2 disabled:opacity-50"
       >
         <span className={selectedLabel ? 'text-ems-text truncate' : 'text-ems-muted truncate'}>
           {selectedLabel || placeholder}
@@ -84,7 +84,7 @@ export function CreatableSearchableSelect({
       </button>
 
       {open && (
-        <div className="absolute z-40 mt-1 w-full bg-white border border-ems-border rounded shadow-lg">
+        <div className="absolute z-40 mt-1 w-full bg-ems-surface border border-ems-border rounded shadow-lg">
           <div className="p-2 border-b border-ems-border flex items-center gap-2">
             <Search className="w-3.5 h-3.5 text-ems-muted shrink-0" />
             <input

@@ -915,23 +915,61 @@ async def live_monitoring(
     ]
 
 
+@router.get("/readings/filter-options")
+async def get_admin_reading_filter_options(
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.modules.measurements.services.reading_filter_service import get_reading_filter_options
+
+    return await get_reading_filter_options(db, current_user.tenant_id)
+
+
 @router.get("/readings")
 async def list_readings(
     device_id: uuid.UUID | None = None,
     parameter_code: str | None = None,
+    device_ids: str | None = None,
+    parameter_codes: str | None = None,
+    qualities: str | None = None,
+    units: str | None = None,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    measured_from: str | None = None,
+    measured_to: str | None = None,
+    reading_id: int | None = None,
+    received_from: str | None = None,
+    received_to: str | None = None,
+    min_sample_seq: int | None = None,
+    max_sample_seq: int | None = None,
+    ingestion_batch_ids: str | None = None,
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(require_tenant_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = (
-        select(DeviceMeasurement, Device.name)
-        .join(Device, DeviceMeasurement.device_id == Device.id)
-        .where(DeviceMeasurement.tenant_id == current_user.tenant_id)
+    from app.modules.measurements.services.reading_filter_service import apply_reading_filters
+
+    stmt = select(DeviceMeasurement, Device.name).join(Device, DeviceMeasurement.device_id == Device.id)
+    stmt = apply_reading_filters(
+        stmt,
+        current_user.tenant_id,
+        device_id=device_id,
+        parameter_code=parameter_code,
+        device_ids=device_ids,
+        parameter_codes=parameter_codes,
+        qualities=qualities,
+        units=units,
+        min_value=min_value,
+        max_value=max_value,
+        measured_from=measured_from,
+        measured_to=measured_to,
+        reading_id=reading_id,
+        received_from=received_from,
+        received_to=received_to,
+        min_sample_seq=min_sample_seq,
+        max_sample_seq=max_sample_seq,
+        ingestion_batch_ids=ingestion_batch_ids,
     )
-    if device_id:
-        stmt = stmt.where(DeviceMeasurement.device_id == device_id)
-    if parameter_code:
-        stmt = stmt.where(DeviceMeasurement.parameter_code == parameter_code)
     stmt = stmt.order_by(DeviceMeasurement.measured_at.desc()).limit(limit)
 
     rows = (await db.execute(stmt)).all()

@@ -589,3 +589,34 @@ async def create_company(
     await db.refresh(company)
     logger.info("Super Admin %s created company %s (%s)", admin.email, company.code, company.id)
     return {"id": str(company.id), "code": company.code, "name": company.name, "is_active": company.is_active}
+
+
+@router.get("/ingestion-monitoring")
+async def get_ingestion_monitoring(
+    _: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy import text
+    from app.modules.acquisition.workers.acquisition_manager import acquisition_manager
+
+    metrics = acquisition_manager.pipeline.repository.get_metrics()
+    pg_connected = True
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:
+        pg_connected = False
+
+    tenants_rows = (await db.execute(select(Tenant.id, Tenant.name))).all()
+    tenant_map = {str(t.id): t.name for t in tenants_rows}
+    for t in metrics["tenants"]:
+        t["tenant_name"] = tenant_map.get(t["tenant_id"], t["tenant_id"])
+        t["status"] = "Backlogged" if t["pending_count"] > 5000 else "Healthy"
+
+    pending = metrics["pending_readings"]
+    overall_status = "Critical" if not pg_connected or pending >= metrics["max_pending_readings"] else ("Backlogged" if pending > 5000 else "Healthy")
+    return {
+        **metrics,
+        "overall_status": overall_status,
+        "postgres_connected": pg_connected,
+        "sqlite_wal_active": True,
+    }

@@ -25,8 +25,8 @@ export function OverviewTab({ device, onUpdateField }: OverviewTabProps) {
             value={device.code || ''}
             onSave={onUpdateField ? (v) => onUpdateField('code', v) : undefined}
           />
-          <div><span className="text-ems-muted">Manufacturer:</span> {val(device.manufacturer_name)}</div>
-          <div><span className="text-ems-muted">Model:</span> {val(device.model_name)}</div>
+          <InlineEditableField label="Manufacturer" value={val(device.manufacturer_name)} />
+          <InlineEditableField label="Model" value={val(device.model_name)} />
           <InlineEditableField
             label="Site"
             value={device.site || ''}
@@ -37,7 +37,7 @@ export function OverviewTab({ device, onUpdateField }: OverviewTabProps) {
             value={device.serial_number || ''}
             onSave={onUpdateField ? (v) => onUpdateField('serial_number', v) : undefined}
           />
-          <div><span className="text-ems-muted">Installation Date:</span> {val(device.installation_date)}</div>
+          <InlineEditableField label="Installation Date" value={val(device.installation_date)} />
           <InlineEditableField
             label="Device Status"
             value={device.device_status || 'Active'}
@@ -138,12 +138,12 @@ export function OverviewTab({ device, onUpdateField }: OverviewTabProps) {
           Communication Information
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-y-2.5 gap-x-8 text-sm">
-          <div><span className="text-ems-muted">Gateway Name:</span> {val(device.endpoint_name)}</div>
-          <div><span className="text-ems-muted">Connection Type:</span> {val(device.protocol)}</div>
-          <div><span className="text-ems-muted">IP Address:</span> {val(device.host)}</div>
-          <div><span className="text-ems-muted">Port:</span> {val(device.port)}</div>
-          <div><span className="text-ems-muted">Slave ID:</span> {val(device.slave_id)}</div>
-          <div><span className="text-ems-muted">Connection Timeout:</span> {val(device.connect_timeout_sec, 'seconds')}</div>
+          <InlineEditableField label="Gateway Name" value={val(device.endpoint_name)} />
+          <InlineEditableField label="Connection Type" value={val(device.protocol)} />
+          <InlineEditableField label="IP Address" value={val(device.host)} />
+          <InlineEditableField label="Port" value={val(device.port)} />
+          <InlineEditableField label="Slave ID" value={val(device.slave_id)} />
+          <InlineEditableField label="Connection Timeout" value={val(device.connect_timeout_sec, 'seconds')} />
         </div>
       </div>
 
