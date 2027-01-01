@@ -1,7 +1,9 @@
+import { InlineEditableField } from '../../../../../shared/components/forms/InlineEditableField';
 import { EnergyPerformance } from './EnergyPerformance';
 
 interface OverviewTabProps {
   device: any;
+  onUpdateField?: (field: string, value: string | number) => Promise<void>;
 }
 
 function val(v: unknown, suffix = ''): string {
@@ -9,7 +11,7 @@ function val(v: unknown, suffix = ''): string {
   return suffix ? `${v} ${suffix}` : String(v);
 }
 
-export function OverviewTab({ device }: OverviewTabProps) {
+export function OverviewTab({ device, onUpdateField }: OverviewTabProps) {
   return (
     <div className="space-y-6 pt-5">
       {/* Section A: Device Summary */}
@@ -18,16 +20,45 @@ export function OverviewTab({ device }: OverviewTabProps) {
           Device Summary
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-y-2.5 gap-x-8 text-sm">
-          <div><span className="text-ems-muted">Device Code:</span> {val(device.code)}</div>
+          <InlineEditableField
+            label="Device Code"
+            value={device.code || ''}
+            onSave={onUpdateField ? (v) => onUpdateField('code', v) : undefined}
+          />
           <div><span className="text-ems-muted">Manufacturer:</span> {val(device.manufacturer_name)}</div>
           <div><span className="text-ems-muted">Model:</span> {val(device.model_name)}</div>
-          <div><span className="text-ems-muted">Site:</span> {val(device.site)}</div>
-          <div><span className="text-ems-muted">Serial Number:</span> {val(device.serial_number)}</div>
+          <InlineEditableField
+            label="Site"
+            value={device.site || ''}
+            onSave={onUpdateField ? (v) => onUpdateField('site', v) : undefined}
+          />
+          <InlineEditableField
+            label="Serial Number"
+            value={device.serial_number || ''}
+            onSave={onUpdateField ? (v) => onUpdateField('serial_number', v) : undefined}
+          />
           <div><span className="text-ems-muted">Installation Date:</span> {val(device.installation_date)}</div>
-          <div><span className="text-ems-muted">Device Status:</span> {val(device.device_status)}</div>
-          <div><span className="text-ems-muted">Polling Interval:</span> {val(device.polling_interval_sec, 'seconds')}</div>
+          <InlineEditableField
+            label="Device Status"
+            value={device.device_status || 'Active'}
+            options={[
+              { value: 'Active', label: 'Active' },
+              { value: 'Inactive', label: 'Inactive' },
+            ]}
+            onSave={onUpdateField ? (v) => onUpdateField('device_status', v) : undefined}
+          />
+          <InlineEditableField
+            label="Polling Interval (s)"
+            type="number"
+            value={String(device.polling_interval_sec ?? '')}
+            onSave={onUpdateField ? (v) => onUpdateField('polling_interval_sec', Number(v)) : undefined}
+          />
           <div className="md:col-span-2">
-            <span className="text-ems-muted">Device Description:</span> {val(device.description)}
+            <InlineEditableField
+              label="Device Description"
+              value={device.description || ''}
+              onSave={onUpdateField ? (v) => onUpdateField('description', v) : undefined}
+            />
           </div>
         </div>
       </div>

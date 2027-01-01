@@ -97,7 +97,15 @@ export function DeviceDetailsPage() {
         </div>
       )}
 
-      {tab === 'overview' && <OverviewTab device={device} />}
+      {tab === 'overview' && (
+        <OverviewTab
+          device={device}
+          onUpdateField={async (field, value) => {
+            await apiClient.patch(`/tenant/admin/devices/${id}`, { [field]: value });
+            loadDevice();
+          }}
+        />
+      )}
 
       {tab === 'acquisition' && (
         <form onSubmit={handleSaveAcqConfig} className="space-y-5 pt-4">

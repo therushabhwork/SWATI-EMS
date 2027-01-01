@@ -4,12 +4,25 @@ import { HistoricalReadingsPage } from '../../admin/pages/HistoricalReadingsPage
 import { LiveMonitoringPage } from '../../admin/pages/LiveMonitoringPage';
 import { TenantUserLayout } from '../layouts/TenantUserLayout';
 import { UserDashboardPage } from '../pages/UserDashboardPage';
+import { UserDeviceCreatePage } from '../pages/UserDeviceCreatePage';
 
 const Placeholder = ({ title }: { title: string }) => (
   <div className="bg-ems-panel border border-ems-border rounded p-4">
     <h1 className="text-lg font-semibold">{title}</h1>
   </div>
 );
+
+const tenantUserChildren: RouteObject[] = [
+  { path: 'dashboard', element: <UserDashboardPage /> },
+  { path: 'profile', element: <Placeholder title="User Profile" /> },
+  { path: 'security', element: <Placeholder title="Account Security" /> },
+  { path: 'devices', element: <LiveMonitoringPage /> },
+  { path: 'devices/create', element: <UserDeviceCreatePage /> },
+  { path: 'devices/:id', element: <Placeholder title="Device Details" /> },
+  { path: 'monitoring', element: <LiveMonitoringPage /> },
+  { path: 'readings', element: <HistoricalReadingsPage /> },
+  { path: 'reports', element: <Placeholder title="Reports" /> },
+];
 
 export const tenantUserRoutes: RouteObject[] = [
   {
@@ -19,13 +32,15 @@ export const tenantUserRoutes: RouteObject[] = [
         <TenantUserLayout />
       </ProtectedRoute>
     ),
-    children: [
-      { path: 'dashboard', element: <UserDashboardPage /> },
-      { path: 'devices', element: <LiveMonitoringPage /> },
-      { path: 'devices/:id', element: <Placeholder title="Device Details" /> },
-      { path: 'monitoring', element: <LiveMonitoringPage /> },
-      { path: 'readings', element: <HistoricalReadingsPage /> },
-      { path: 'reports', element: <Placeholder title="Reports" /> },
-    ],
+    children: tenantUserChildren,
+  },
+  {
+    path: '/app',
+    element: (
+      <ProtectedRoute allowedRoles={['TENANT_USER', 'TENANT_ADMIN', 'SUPER_ADMIN']}>
+        <TenantUserLayout />
+      </ProtectedRoute>
+    ),
+    children: tenantUserChildren,
   },
 ];

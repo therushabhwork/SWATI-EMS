@@ -40,7 +40,7 @@ export function GatewayConfigurationStep({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-base font-semibold text-ems-text">Gateway Configuration</h2>
+        <h2 className="text-base font-semibold text-ems-text">Gateway Setup</h2>
         <p className="text-xs text-ems-muted mt-0.5">
           Select an existing communication gateway or configure a new endpoint.
         </p>
@@ -49,7 +49,7 @@ export function GatewayConfigurationStep({
       {/* Saved Gateway Selector */}
       <div className="flex flex-col sm:flex-row sm:items-end gap-3 pb-5 border-b border-ems-border">
         <div className="flex-1">
-          <FormField label="Saved Gateway" required={!state.showNewGateway} error={errors.endpointId}>
+          <FormField label="Select Existing Gateway" required={!state.showNewGateway} error={errors.endpointId}>
             <SearchableSelect
               value={state.endpointId}
               placeholder="Select A Saved Gateway..."
@@ -58,7 +58,7 @@ export function GatewayConfigurationStep({
                 label: `${ep.name} (${ep.host}:${ep.port})`,
               }))}
               onChange={(val) => onChange('endpointId', val)}
-              ariaLabel="Saved Gateway"
+              ariaLabel="Select Existing Gateway"
             />
           </FormField>
         </div>
@@ -89,7 +89,7 @@ export function GatewayConfigurationStep({
               />
             </FormField>
 
-            <FormField label="Protocol" required>
+            <FormField label="Communication Protocol" required>
               <SearchableSelect
                 value={state.epProtocol}
                 options={[
@@ -98,11 +98,11 @@ export function GatewayConfigurationStep({
                   { value: 'MODBUS_RTU_RS485', label: 'Modbus Rtu Rs485' },
                 ]}
                 onChange={(val) => onChange('epProtocol', val)}
-                ariaLabel="Protocol"
+                ariaLabel="Communication Protocol"
               />
             </FormField>
 
-            <FormField label="IP Address" required error={errors.epHost}>
+            <FormField label="Gateway IP Address" required error={errors.epHost}>
               <input
                 type="text"
                 value={state.epHost}
@@ -112,7 +112,7 @@ export function GatewayConfigurationStep({
               />
             </FormField>
 
-            <FormField label="Port" required error={errors.epPort}>
+            <FormField label="Gateway Port" required error={errors.epPort}>
               <input
                 type="number"
                 value={state.epPort}
@@ -135,7 +135,7 @@ export function GatewayConfigurationStep({
               </div>
             )}
 
-            <FormField label="Baud Rate">
+            <FormField label="Communication Speed (Baud Rate)">
               <SearchableSelect
                 value={state.baudRate}
                 options={[4800, 9600, 19200, 38400, 57600, 115200].map((b) => ({
@@ -143,7 +143,7 @@ export function GatewayConfigurationStep({
                   label: String(b),
                 }))}
                 onChange={(val) => onChange('baudRate', Number(val))}
-                ariaLabel="Baud Rate"
+                ariaLabel="Communication Speed (Baud Rate)"
               />
             </FormField>
 
@@ -159,7 +159,7 @@ export function GatewayConfigurationStep({
               />
             </FormField>
 
-            <FormField label="Parity">
+            <FormField label="Parity Check">
               <SearchableSelect
                 value={state.parity}
                 options={[
@@ -168,7 +168,7 @@ export function GatewayConfigurationStep({
                   { value: 'ODD', label: 'Odd' },
                 ]}
                 onChange={(val) => onChange('parity', val)}
-                ariaLabel="Parity"
+                ariaLabel="Parity Check"
               />
             </FormField>
 
@@ -184,7 +184,7 @@ export function GatewayConfigurationStep({
               />
             </FormField>
 
-            <FormField label="Connection Timeout (seconds)">
+            <FormField label="Connection Timeout (Seconds)">
               <input
                 type="number"
                 step="0.5"
@@ -194,7 +194,7 @@ export function GatewayConfigurationStep({
               />
             </FormField>
 
-            <FormField label="Response Timeout (seconds)">
+            <FormField label="Response Timeout (Seconds)">
               <input
                 type="number"
                 step="0.5"

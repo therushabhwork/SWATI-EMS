@@ -30,14 +30,14 @@ export function UserDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <KpiGrid>
+      <KpiGrid columns={4}>
         <KpiCard
-          title="Assigned Sites"
+          title="Total Sites"
           value={stats.assigned_sites ?? '—'}
           description="Accessible sites"
         />
         <KpiCard
-          title="Assigned Devices"
+          title="Total Devices"
           value={stats.total_devices}
           description="Accessible devices"
         />
@@ -47,19 +47,9 @@ export function UserDashboardPage() {
           description="Currently online"
         />
         <KpiCard
-          title="Disconnected Devices"
-          value={stats.disconnected_devices}
-          description="Require attention"
-        />
-        <KpiCard
           title="Active Acquisition"
           value={stats.active_acquisition}
           description="Active devices"
-        />
-        <KpiCard
-          title="Total Readings"
-          value={stats.total_readings ?? '—'}
-          description="Available data"
         />
       </KpiGrid>
 

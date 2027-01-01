@@ -397,8 +397,8 @@ export function AppLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-2 md:p-3">
-          <div className="bg-ems-surface rounded-lg p-3 md:p-4 min-h-full">
+        <main className="flex-1 px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5">
+          <div className="bg-ems-surface rounded-lg px-3 pb-3 pt-1.5 md:px-4 md:pb-4 md:pt-2 min-h-full">
             {children}
           </div>
         </main>

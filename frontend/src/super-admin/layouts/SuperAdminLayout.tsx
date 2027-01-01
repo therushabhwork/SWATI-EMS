@@ -6,20 +6,20 @@ const superAdminSections: NavSection[] = [
   {
     title: 'Main',
     icon: Home,
-    items: [{ to: '/super-admin/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+    items: [{ to: '/sa/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
   },
   {
     title: 'Organization',
     icon: Briefcase,
     items: [
-      { to: '/super-admin/companies', label: 'Companies', icon: Building2 },
-      { to: '/super-admin/users', label: 'Platform Users', icon: Users },
+      { to: '/sa/companies', label: 'Companies', icon: Building2 },
+      { to: '/sa/users', label: 'Platform Users', icon: Users },
     ],
   },
   {
     title: 'System',
     icon: Sliders,
-    items: [{ to: '/super-admin/settings', label: 'Settings', icon: Settings }],
+    items: [{ to: '/sa/settings', label: 'Settings', icon: Settings }],
   },
 ];
 

@@ -35,7 +35,15 @@ function formatApiError(err: any, fallback: string): string {
   return fallback;
 }
 
-export function DeviceCreatePage() {
+interface DeviceCreatePageProps {
+  apiPrefix?: string;
+  redirectBase?: string;
+}
+
+export function DeviceCreatePage({
+  apiPrefix = '/tenant/admin',
+  redirectBase = '/tenant/admin/devices',
+}: DeviceCreatePageProps = {}) {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
@@ -44,6 +52,7 @@ export function DeviceCreatePage() {
     models: [],
   });
   const [endpoints, setEndpoints] = useState<any[]>([]);
+  const [sites, setSites] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState('');
   const [savingGateway, setSavingGateway] = useState(false);
@@ -87,16 +96,23 @@ export function DeviceCreatePage() {
   const [confirmed, setConfirmed] = useState(false);
 
   const loadData = async () => {
-    const [catRes, epRes] = await Promise.all([
-      apiClient.get('/tenant/admin/catalog'),
-      apiClient.get('/tenant/admin/endpoints'),
+    const [catRes, epRes, sitesRes] = await Promise.all([
+      apiClient.get(`${apiPrefix}/catalog`),
+      apiClient.get(`${apiPrefix}/endpoints`),
+      apiClient.get(`${apiPrefix}/sites`).catch(() => ({ data: [] })),
     ]);
     setCatalog(catRes.data);
     setEndpoints(epRes.data);
+    setSites((sitesRes.data || []).map((s: any) => s.name).filter(Boolean));
     if (catRes.data.manufacturers.length > 0 && !meter.manufacturerId) {
-      setMeter((prev) => ({ ...prev, manufacturerId: catRes.data.manufacturers[0].id }));
-    }
-    if (catRes.data.models.length > 0 && !meter.modelId) {
+      const firstMfgId = catRes.data.manufacturers[0].id;
+      const matchingModel = (catRes.data.models || []).find((m: any) => m.manufacturer_id === firstMfgId);
+      setMeter((prev) => ({
+        ...prev,
+        manufacturerId: firstMfgId,
+        modelId: prev.modelId || matchingModel?.id || catRes.data.models[0]?.id || '',
+      }));
+    } else if (catRes.data.models.length > 0 && !meter.modelId) {
       setMeter((prev) => ({ ...prev, modelId: catRes.data.models[0].id }));
     }
     if (epRes.data.length > 0 && !gateway.endpointId) {
@@ -165,7 +181,7 @@ export function DeviceCreatePage() {
     setSavingGateway(true);
     setApiError('');
     try {
-      const res = await apiClient.post('/tenant/admin/endpoints', {
+      const res = await apiClient.post(`${apiPrefix}/endpoints`, {
         name: gateway.epName,
         protocol: gateway.epProtocol,
         host: gateway.epHost,
@@ -199,7 +215,7 @@ export function DeviceCreatePage() {
     setSubmitting(true);
     setApiError('');
     try {
-      const deviceRes = await apiClient.post('/tenant/admin/devices', {
+      const deviceRes = await apiClient.post(`${apiPrefix}/devices`, {
         code: meter.code,
         name: meter.name,
         manufacturer_id: meter.manufacturerId,
@@ -221,7 +237,7 @@ export function DeviceCreatePage() {
       const createdDeviceId = deviceRes.data?.id;
       if (createdDeviceId && registerMappings.length > 0) {
         for (const m of registerMappings) {
-          await apiClient.post(`/tenant/admin/devices/${createdDeviceId}/registers`, {
+          await apiClient.post(`${apiPrefix}/devices/${createdDeviceId}/registers`, {
             parameter_code: m.parameter_code,
             parameter_name: m.parameter_name || null,
             category: m.category,
@@ -249,7 +265,7 @@ export function DeviceCreatePage() {
         }
       }
 
-      navigate(createdDeviceId ? `/tenant/admin/devices/${createdDeviceId}` : '/tenant/admin/devices');
+      navigate(createdDeviceId ? `${redirectBase}/${createdDeviceId}` : redirectBase);
     } catch (err: any) {
       setApiError(formatApiError(err, 'Failed to publish device'));
     } finally {
@@ -304,9 +320,39 @@ export function DeviceCreatePage() {
           <MeterDetailsStep
             catalog={catalog}
             endpoints={endpoints}
+            sites={sites}
             state={meter}
             errors={errors}
             onChange={updateMeter}
+            onCreateManufacturer={async (name) => {
+              const res = await apiClient.post(`${apiPrefix}/manufacturers`, { name });
+              const created = res.data;
+              setCatalog((prev) => ({
+                ...prev,
+                manufacturers: prev.manufacturers.some((m) => m.id === created.id)
+                  ? prev.manufacturers
+                  : [...prev.manufacturers, created],
+              }));
+              updateMeter('manufacturerId', created.id);
+              updateMeter('modelId', '');
+            }}
+            onCreateModel={async (name) => {
+              if (!meter.manufacturerId) return;
+              const res = await apiClient.post(`${apiPrefix}/device-models`, {
+                manufacturer_id: meter.manufacturerId,
+                name,
+              });
+              const created = res.data;
+              setCatalog((prev) => ({
+                ...prev,
+                models: prev.models.some((m) => m.id === created.id) ? prev.models : [...prev.models, created],
+              }));
+              updateMeter('modelId', created.id);
+            }}
+            onCreateSite={(name) => {
+              setSites((prev) => (prev.includes(name) ? prev : [...prev, name]));
+              updateMeter('site', name);
+            }}
           />
         )}
         {currentStep === 2 && (
@@ -343,7 +389,7 @@ export function DeviceCreatePage() {
           {currentStep === 0 ? (
             <button
               type="button"
-              onClick={() => navigate('/tenant/admin/devices')}
+              onClick={() => navigate(redirectBase)}
               className="px-4 py-2 text-sm font-medium border border-ems-border rounded-md hover:bg-ems-bg transition-colors"
             >
               Cancel
@@ -375,7 +421,7 @@ export function DeviceCreatePage() {
               onClick={handleSubmit}
               className="px-5 py-2 text-sm font-medium bg-ems-primary hover:bg-ems-primary-hover text-white rounded-md disabled:opacity-50 transition-colors"
             >
-              {submitting ? 'Publishing...' : 'Publish Device'}
+              {submitting ? 'Publishing...' : 'Publish Configuration'}
             </button>
           )}
         </div>

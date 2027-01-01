@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../shared/components/layout/PageHeader';
 import { Pagination } from '../../shared/components/tables/Pagination';
 import { useBulkSelection } from '../../shared/hooks/useBulkSelection';
@@ -17,6 +18,7 @@ import { CompanyCard, CompanyItem } from '../companies/components/CompanyCard';
 const PAGE_SIZE = 8;
 
 export function CompaniesPage() {
+  const navigate = useNavigate();
   const [companies, setCompanies] = useState<CompanyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -94,20 +96,8 @@ export function CompaniesPage() {
   };
 
   const handleOpenSite = (company: CompanyItem) => {
-    if (!company.site_url) {
-      setMessage('Company site URL is not configured.');
-      return;
-    }
-    try {
-      const parsed = new URL(company.site_url);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
-      } else {
-        setMessage('Invalid company site URL.');
-      }
-    } catch {
-      setMessage('Invalid company site URL.');
-    }
+    sessionStorage.setItem('ems_active_tenant_id', company.id);
+    navigate('/tenant/admin/dashboard');
   };
 
   const totalPages = Math.max(1, Math.ceil(companies.length / PAGE_SIZE));
@@ -181,7 +171,7 @@ export function CompaniesPage() {
             </button>
             <button
               type="button"
-              onClick={() => setShowAddModal(true)}
+              onClick={() => navigate('/super-admin/companies/create')}
               className="px-3.5 py-2 bg-ems-primary hover:bg-ems-primary-hover text-white text-xs font-medium rounded-md transition-colors"
             >
               + Add Company

@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { PageHeader } from '../../../shared/components/layout/PageHeader';
 import { Pagination } from '../../../shared/components/tables/Pagination';
 import { useBulkSelection } from '../../../shared/hooks/useBulkSelection';
+import { useAdaptivePolling } from '../../../shared/hooks/useAdaptivePolling';
 import { apiClient } from '../../../shared/services/apiClient';
 import {
   AdvancedFiltersPopup,
@@ -92,15 +93,21 @@ export function DevicesPage() {
     }
   }, [search, appliedFilters]);
 
+  const refreshMs = useMemo(() => {
+    if (devices.length === 0) return 10000;
+    const running = devices.filter((d) => d.acquisition_status === 'RUNNING');
+    const pool = running.length > 0 ? running : devices;
+    const minSec = Math.min(...pool.map((d) => d.polling_interval_sec || 10));
+    return Math.max(1000, minSec * 1000);
+  }, [devices]);
+
   useEffect(() => {
     loadDevices(true);
-    const interval = setInterval(() => {
-      if (!document.hidden) {
-        loadDevices(false);
-      }
-    }, 10000);
-    return () => clearInterval(interval);
   }, [loadDevices]);
+
+  useAdaptivePolling(() => {
+    loadDevices(false);
+  }, refreshMs);
 
   const handleAction = async (id: string, action: DeviceActionType) => {
     setMessage('');

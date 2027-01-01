@@ -18,28 +18,28 @@ const tenantAdminSections: NavSection[] = [
   {
     title: 'Main',
     icon: Home,
-    items: [{ to: '/tenant/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+    items: [{ to: '/ca/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
   },
   {
     title: 'Energy & Monitoring',
     icon: Zap,
     items: [
-      { to: '/tenant/admin/monitoring', label: 'Live Monitoring', icon: Activity },
-      { to: '/tenant/admin/readings', label: 'Historical Readings', icon: History },
+      { to: '/ca/monitoring', label: 'Live Monitoring', icon: Activity },
+      { to: '/ca/readings', label: 'Historical Readings', icon: History },
     ],
   },
   {
     title: 'Assets',
     icon: FolderKanban,
-    items: [{ to: '/tenant/admin/devices', label: 'Devices', icon: Cpu }],
+    items: [{ to: '/ca/devices', label: 'Devices', icon: Cpu }],
   },
   {
     title: 'Reports & System',
     icon: Sliders,
     items: [
-      { to: '/tenant/admin/reports', label: 'Reports', icon: FileBarChart2 },
-      { to: '/tenant/admin/users', label: 'Users', icon: Users },
-      { to: '/tenant/admin/settings', label: 'Settings', icon: Settings },
+      { to: '/ca/reports', label: 'Reports', icon: FileBarChart2 },
+      { to: '/ca/users', label: 'Users', icon: Users },
+      { to: '/ca/settings', label: 'Settings', icon: Settings },
     ],
   },
 ];

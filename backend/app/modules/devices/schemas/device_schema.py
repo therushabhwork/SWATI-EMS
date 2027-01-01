@@ -81,5 +81,12 @@ class DeviceOut(BaseModel):
     reconnection_delay_sec: float = 10.0
     stale_data_threshold_sec: int = 60
     comm_quality_validation: bool = True
+    endpoint_name: Optional[str] = None
+    protocol: Optional[str] = None
+    host: Optional[str] = None
+    port: Optional[int] = None
+    connect_timeout_sec: Optional[float] = None
+    manufacturer_name: Optional[str] = None
+    model_name: Optional[str] = None
 
     model_config = {"from_attributes": True}

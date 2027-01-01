@@ -1,4 +1,5 @@
 import { FormField } from '../../../../../shared/components/forms/FormField';
+import { CreatableSearchableSelect } from '../../../../../shared/components/form/CreatableSearchableSelect';
 import { SearchableSelect } from '../../../../../shared/components/forms/SearchableSelect';
 
 export interface MeterFormState {
@@ -20,9 +21,13 @@ export interface MeterFormState {
 interface MeterDetailsStepProps {
   catalog: { manufacturers: any[]; models: any[] };
   endpoints: any[];
+  sites?: string[];
   state: MeterFormState;
   errors: Record<string, string>;
   onChange: <K extends keyof MeterFormState>(field: K, value: MeterFormState[K]) => void;
+  onCreateManufacturer?: (name: string) => Promise<void>;
+  onCreateModel?: (name: string) => Promise<void>;
+  onCreateSite?: (name: string) => Promise<void> | void;
 }
 
 const inputCls =
@@ -31,9 +36,13 @@ const inputCls =
 export function MeterDetailsStep({
   catalog,
   endpoints,
+  sites = [],
   state,
   errors,
   onChange,
+  onCreateManufacturer,
+  onCreateModel,
+  onCreateSite,
 }: MeterDetailsStepProps) {
   const filteredModels = catalog.models.filter(
     (m) => !state.manufacturerId || m.manufacturer_id === state.manufacturerId
@@ -94,22 +103,24 @@ export function MeterDetailsStep({
           </FormField>
 
           <FormField label="Manufacturer" required error={errors.manufacturerId}>
-            <SearchableSelect
+            <CreatableSearchableSelect
               value={state.manufacturerId}
               placeholder="Select Manufacturer..."
+              searchPlaceholder="Search manufacturer..."
               options={catalog.manufacturers.map((m) => ({ value: m.id, label: m.name }))}
               onChange={handleManufacturerChange}
-              ariaLabel="Manufacturer"
+              onCreateOption={onCreateManufacturer}
             />
           </FormField>
 
           <FormField label="Model" required error={errors.modelId}>
-            <SearchableSelect
+            <CreatableSearchableSelect
               value={state.modelId}
               placeholder="Select Model..."
+              searchPlaceholder="Search model..."
               options={filteredModels.map((m) => ({ value: m.id, label: m.name }))}
               onChange={handleModelChange}
-              ariaLabel="Model"
+              onCreateOption={onCreateModel}
             />
           </FormField>
         </div>
@@ -174,12 +185,16 @@ export function MeterDetailsStep({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField label="Site">
-            <input
-              type="text"
+            <CreatableSearchableSelect
               value={state.site}
-              onChange={(e) => onChange('site', e.target.value)}
-              placeholder="Main Factory"
-              className={inputCls}
+              placeholder="Select or add site..."
+              searchPlaceholder="Search site..."
+              options={sites.map((s) => ({ value: s, label: s }))}
+              onChange={(val) => onChange('site', val)}
+              onCreateOption={(name) => {
+                if (onCreateSite) return onCreateSite(name);
+                onChange('site', name);
+              }}
             />
           </FormField>
 

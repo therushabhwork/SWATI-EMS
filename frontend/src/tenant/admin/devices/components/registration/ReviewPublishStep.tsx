@@ -64,7 +64,7 @@ export function ReviewPublishStep({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
-            label="Retry Count"
+            label="Maximum Retry Attempts"
             hint="Number of retries before marking request as failed."
             error={errors.retryCount}
           >
@@ -198,7 +198,7 @@ export function ReviewPublishStep({
             onChange={(e) => onConfirmedChange(e.target.checked)}
             className="rounded border-ems-border accent-ems-primary"
           />
-          I confirm that the device and register configurations are correct.
+          I confirm that the meter communication settings and parameter mappings have been verified and are ready to publish.
         </label>
         {errors.confirmed && (
           <p className="text-xs text-[var(--status-disconnected)]">{errors.confirmed}</p>

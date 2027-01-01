@@ -13,6 +13,10 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  const activeTenantId = sessionStorage.getItem('ems_active_tenant_id');
+  if (activeTenantId) {
+    config.headers['X-Tenant-Id'] = activeTenantId;
+  }
   return config;
 });
 

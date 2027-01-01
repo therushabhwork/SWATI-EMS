@@ -4,9 +4,9 @@ interface StepItem {
 }
 
 const STEPS: StepItem[] = [
-  { number: '01', title: 'Gateway Configuration' },
+  { number: '01', title: 'Gateway Setup' },
   { number: '02', title: 'Meter Details' },
-  { number: '03', title: 'Register Mapping' },
+  { number: '03', title: 'Parameter Mapping' },
   { number: '04', title: 'Review & Publish' },
 ];
 

@@ -108,6 +108,70 @@ async def get_catalog(
     }
 
 
+@router.post("/manufacturers", status_code=status.HTTP_201_CREATED)
+async def create_manufacturer(
+    payload: dict,
+    _: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Manufacturer name is required")
+    existing = (await db.execute(select(Manufacturer).where(func.lower(Manufacturer.name) == name.lower()))).scalar_one_or_none()
+    if existing:
+        return {"id": str(existing.id), "code": existing.code, "name": existing.name}
+    code = name.upper().replace(" ", "_")[:32]
+    mfr = Manufacturer(code=code, name=name)
+    db.add(mfr)
+    await db.commit()
+    await db.refresh(mfr)
+    return {"id": str(mfr.id), "code": mfr.code, "name": mfr.name}
+
+
+@router.post("/device-models", status_code=status.HTTP_201_CREATED)
+async def create_device_model(
+    payload: dict,
+    _: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    name = (payload.get("name") or "").strip()
+    mfr_id = payload.get("manufacturer_id")
+    if not name or not mfr_id:
+        raise HTTPException(status_code=400, detail="Manufacturer ID and model name are required")
+    existing = (
+        await db.execute(
+            select(DeviceModel).where(
+                DeviceModel.manufacturer_id == uuid.UUID(str(mfr_id)),
+                func.lower(DeviceModel.name) == name.lower(),
+            )
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return {"id": str(existing.id), "manufacturer_id": str(existing.manufacturer_id), "code": existing.model_code, "name": existing.name}
+    code = name.upper().replace(" ", "_")[:32]
+    model = DeviceModel(manufacturer_id=uuid.UUID(str(mfr_id)), model_code=code, name=name)
+    db.add(model)
+    await db.commit()
+    await db.refresh(model)
+    return {"id": str(model.id), "manufacturer_id": str(model.manufacturer_id), "code": model.model_code, "name": model.name}
+
+
+@router.get("/sites")
+async def list_sites(
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(
+            select(Device.site)
+            .where(Device.tenant_id == current_user.tenant_id, Device.site.is_not(None), Device.site != "")
+            .distinct()
+            .order_by(Device.site)
+        )
+    ).scalars().all()
+    return [{"name": s} for s in rows]
+
+
 @router.get("/endpoints")
 async def list_endpoints(
     current_user: User = Depends(require_tenant_admin),
@@ -139,6 +203,235 @@ def _split_csv(val: str | None) -> list[str]:
     if not val:
         return []
     return [v.strip() for v in val.split(",") if v.strip()]
+
+
+@router.get("/departments")
+async def list_company_departments(
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy import case, func
+    from app.core.security.models import Role, UserRole
+
+    rows = (
+        await db.execute(
+            select(
+                Role.id.label("dept_id"),
+                Role.name.label("dept_name"),
+                func.count(User.id).label("total_users"),
+                func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0).label("active_users"),
+                func.coalesce(func.sum(case((User.is_active.is_(False), 1), else_=0)), 0).label("inactive_users"),
+            )
+            .select_from(User)
+            .outerjoin(UserRole, UserRole.user_id == User.id)
+            .outerjoin(Role, Role.id == UserRole.role_id)
+            .where(User.tenant_id == current_user.tenant_id)
+            .group_by(Role.id, Role.name)
+            .order_by(Role.name)
+        )
+    ).all()
+
+    departments = [
+        {
+            "id": str(r.dept_id) if r.dept_id else "unassigned",
+            "name": r.dept_name or "Unassigned Department",
+            "total_users": int(r.total_users or 0),
+            "active_users": int(r.active_users or 0),
+            "inactive_users": int(r.inactive_users or 0),
+        }
+        for r in rows
+    ]
+    return {"total_departments": len(departments), "departments": departments}
+
+
+@router.get("/departments/{dept_id}/users")
+async def list_company_department_users(
+    dept_id: str,
+    search: str | None = None,
+    status_filter: str | None = None,
+    page: int = 1,
+    page_size: int = 10,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy import func
+    from app.core.security.models import Role, UserRole
+
+    stmt = (
+        select(User, Role.name.label("role_name"))
+        .outerjoin(UserRole, UserRole.user_id == User.id)
+        .outerjoin(Role, Role.id == UserRole.role_id)
+        .where(User.tenant_id == current_user.tenant_id)
+    )
+    if dept_id == "unassigned":
+        stmt = stmt.where(UserRole.role_id.is_(None))
+    else:
+        stmt = stmt.where(UserRole.role_id == dept_id)
+
+    if search and search.strip():
+        q = f"%{search.strip()}%"
+        stmt = stmt.where((User.full_name.ilike(q)) | (User.email.ilike(q)))
+
+    if status_filter == "Active":
+        stmt = stmt.where(User.is_active.is_(True))
+    elif status_filter == "Inactive":
+        stmt = stmt.where(User.is_active.is_(False))
+
+    total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
+    offset = max(0, (page - 1) * page_size)
+    rows = (
+        await db.execute(stmt.order_by(User.created_at.desc()).offset(offset).limit(page_size))
+    ).all()
+
+    items = [
+        {
+            "id": str(u.id),
+            "full_name": u.full_name or u.email,
+            "email": u.email,
+            "is_active": u.is_active,
+            "role": "Admin" if role_name == "TENANT_ADMIN" else "User" if role_name == "TENANT_USER" else (role_name or "User"),
+            "created_at": u.created_at.isoformat(),
+        }
+        for u, role_name in rows
+    ]
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    return {"items": items, "total": total, "page": page, "total_pages": total_pages}
+
+
+@router.post("/departments/{dept_id}/users", status_code=status.HTTP_201_CREATED)
+async def create_company_department_user(
+    dept_id: str,
+    payload: dict,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.security.auth import hash_password
+    from app.core.security.models import Role, UserRole
+
+    email = (payload.get("email") or "").strip().lower()
+    full_name = (payload.get("full_name") or "").strip()
+    password = payload.get("password") or ""
+    if not email or not full_name or len(password) < 6:
+        raise HTTPException(status_code=400, detail="Full name, email, and 6+ char password required")
+
+    existing = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already exists")
+
+    role_obj = None
+    if dept_id != "unassigned":
+        role_obj = (await db.execute(select(Role).where(Role.id == dept_id))).scalar_one_or_none()
+    if role_obj is None:
+        role_obj = (await db.execute(select(Role).where(Role.name == "TENANT_USER"))).scalar_one_or_none()
+
+    user = User(
+        tenant_id=current_user.tenant_id,
+        email=email,
+        full_name=full_name,
+        password_hash=hash_password(password),
+        is_active=bool(payload.get("is_active", True)),
+        is_super_admin=False,
+    )
+    db.add(user)
+    await db.flush()
+    if role_obj:
+        db.add(UserRole(user_id=user.id, role_id=role_obj.id))
+    await db.commit()
+    return {"id": str(user.id), "email": user.email, "full_name": user.full_name}
+
+
+@router.get("/users/{user_id}")
+async def get_company_user_details(
+    user_id: str,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.security.models import Role, UserRole
+
+    row = (
+        await db.execute(
+            select(User, Role.name.label("role_name"))
+            .outerjoin(UserRole, UserRole.user_id == User.id)
+            .outerjoin(Role, Role.id == UserRole.role_id)
+            .where(User.id == user_id, User.tenant_id == current_user.tenant_id)
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    u, role_name = row
+    return {
+        "id": str(u.id),
+        "full_name": u.full_name or u.email,
+        "email": u.email,
+        "is_active": u.is_active,
+        "role": "Admin" if role_name == "TENANT_ADMIN" else "User" if role_name == "TENANT_USER" else (role_name or "User"),
+        "created_at": u.created_at.isoformat(),
+    }
+
+
+@router.patch("/users/{user_id}")
+async def update_company_user(
+    user_id: str,
+    payload: dict,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    user = (
+        await db.execute(select(User).where(User.id == user_id, User.tenant_id == current_user.tenant_id))
+    ).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if "full_name" in payload and payload["full_name"] is not None:
+        user.full_name = payload["full_name"].strip()
+    if "email" in payload and payload["email"] is not None:
+        user.email = payload["email"].strip().lower()
+    if "is_active" in payload:
+        user.is_active = bool(payload["is_active"])
+    await db.commit()
+    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "is_active": user.is_active}
+
+
+@router.post("/users/{user_id}/reset-password")
+async def reset_company_user_password(
+    user_id: str,
+    payload: dict,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.security.auth import hash_password
+
+    new_pw = payload.get("newPassword") or ""
+    if len(new_pw) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    user = (
+        await db.execute(select(User).where(User.id == user_id, User.tenant_id == current_user.tenant_id))
+    ).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.password_hash = hash_password(new_pw)
+    await db.commit()
+    return {"success": True}
+
+
+@router.delete("/users/{user_id}")
+async def delete_company_user(
+    user_id: str,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy import delete as sql_delete
+
+    res = await db.execute(
+        sql_delete(User).where(
+            User.id == user_id,
+            User.tenant_id == current_user.tenant_id,
+            User.is_super_admin.is_(False),
+        )
+    )
+    await db.commit()
+    if (res.rowcount or 0) == 0:
+        raise HTTPException(status_code=404, detail="User not found or protected")
+    return {"deleted": True}
 
 
 @router.get("/devices/filter-options")
@@ -302,6 +595,30 @@ class BulkDeletePayload(BaseModel):
     ids: list[str]
 
 
+@router.patch("/devices/{device_id}")
+async def update_device_inline(
+    device_id: str,
+    payload: dict,
+    current_user: User = Depends(require_tenant_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    device = (
+        await db.execute(
+            select(Device).where(Device.id == device_id, Device.tenant_id == current_user.tenant_id)
+        )
+    ).scalar_one_or_none()
+    if device is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+    for field in ("name", "code", "site", "serial_number", "description", "device_status"):
+        if field in payload:
+            setattr(device, field, payload[field])
+    if "polling_interval_sec" in payload and payload["polling_interval_sec"] is not None:
+        device.polling_interval_sec = int(payload["polling_interval_sec"])
+    await db.commit()
+    await db.refresh(device)
+    return device
+
+
 @router.post("/devices/bulk-delete")
 async def bulk_delete_devices(
     payload: BulkDeletePayload,
@@ -336,7 +653,7 @@ async def create_device(
         raise HTTPException(status_code=400, detail="Device code already exists for this tenant")
 
     try:
-        device = Device(tenant_id=current_user.tenant_id, **payload.model_dump())
+        device = Device(tenant_id=current_user.tenant_id, created_by_user_id=current_user.id, **payload.model_dump())
         db.add(device)
         await db.commit()
         await db.refresh(device)
@@ -362,7 +679,19 @@ async def get_device(
     current_user: User = Depends(require_tenant_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    return await _get_tenant_device(device_id, current_user.tenant_id, db)
+    device = await _get_tenant_device(device_id, current_user.tenant_id, db)
+    out = DeviceOut.model_validate(device)
+    if device.endpoint:
+        out.endpoint_name = device.endpoint.name
+        out.protocol = device.endpoint.protocol
+        out.host = device.endpoint.host
+        out.port = device.endpoint.port
+        out.connect_timeout_sec = device.endpoint.connect_timeout_sec
+    mfr = (await db.execute(select(Manufacturer.name).where(Manufacturer.id == device.manufacturer_id))).scalar_one_or_none()
+    mdl = (await db.execute(select(DeviceModel.name).where(DeviceModel.id == device.device_model_id))).scalar_one_or_none()
+    out.manufacturer_name = mfr
+    out.model_name = mdl
+    return out
 
 
 @router.put("/devices/{device_id}/acquisition-config", response_model=DeviceOut)

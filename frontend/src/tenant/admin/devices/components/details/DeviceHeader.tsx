@@ -24,12 +24,6 @@ export function DeviceHeader({ device, canEdit = true }: DeviceHeaderProps) {
       {canEdit && (
         <div className="flex items-center gap-2 shrink-0">
           <Link
-            to={`/tenant/admin/devices/${device.id}/edit`}
-            className="px-3 py-1.5 text-xs font-medium border border-ems-border rounded-md hover:bg-ems-bg transition-colors"
-          >
-            Edit Device
-          </Link>
-          <Link
             to={`/tenant/admin/devices/view/registers?deviceId=${device.id}`}
             state={{ deviceId: device.id, deviceName: device.name }}
             className="px-3 py-1.5 text-xs font-medium bg-ems-primary hover:bg-ems-primary-hover text-white rounded-md transition-colors"

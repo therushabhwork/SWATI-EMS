@@ -23,6 +23,7 @@ export function LiveMonitoringPage() {
         <table className="w-full text-sm text-left">
           <thead className="bg-gray-50 border-b border-ems-border text-xs text-ems-muted">
             <tr>
+              <th className="px-4 py-2.5">Meter Name</th>
               <th className="px-4 py-2.5">Code</th>
               <th className="px-4 py-2.5">Name</th>
               <th className="px-4 py-2.5">Connection</th>
@@ -34,6 +35,7 @@ export function LiveMonitoringPage() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-b border-ems-border last:border-0">
+                <td className="px-4 py-2.5 font-medium">{r.name}</td>
                 <td className="px-4 py-2.5 font-medium">{r.code}</td>
                 <td className="px-4 py-2.5">{r.name}</td>
                 <td className="px-4 py-2.5">{r.connection_status}</td>

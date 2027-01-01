@@ -82,8 +82,12 @@ export function CompanyCard({
               {menuOpen && (
                 <div className="absolute right-0 mt-1 w-44 bg-ems-surface border border-ems-border rounded-md shadow-md py-1 z-20 text-xs">
                   <Link
-                    to={`/super-admin/companies/${company.id}`}
-                    onClick={() => setMenuOpen(false)}
+                    to="/super-admin/companies/details"
+                    state={{ companyId: company.id }}
+                    onClick={() => {
+                      sessionStorage.setItem('ems_details_company_id', company.id);
+                      setMenuOpen(false);
+                    }}
                     className="block px-3 py-1.5 text-ems-text hover:bg-ems-bg"
                   >
                     View Company Details

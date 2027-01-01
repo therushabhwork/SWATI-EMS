@@ -171,7 +171,7 @@ export function RegisterMappingStep({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-ems-border">
         <div>
-          <h2 className="text-base font-semibold text-ems-text">Register Mapping</h2>
+          <h2 className="text-base font-semibold text-ems-text">Parameter Mapping</h2>
           <p className="text-xs text-ems-muted mt-0.5">
             Configure Modbus registers to identify and acquire meter parameters.
           </p>
@@ -193,7 +193,7 @@ export function RegisterMappingStep({
           Parameter Information
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <FormField label="Parameter Code" required>
+          <FormField label="Parameter ID" required>
             <input
               type="text"
               value={draft.parameter_code}
@@ -211,7 +211,7 @@ export function RegisterMappingStep({
               className={inputCls}
             />
           </FormField>
-          <FormField label="Category">
+          <FormField label="Parameter Category">
             <SearchableSelect
               value={draft.category}
               options={[
@@ -224,10 +224,10 @@ export function RegisterMappingStep({
                 'Other',
               ].map((c) => ({ value: c, label: c }))}
               onChange={(val) => setDraft((p) => ({ ...p, category: val }))}
-              ariaLabel="Category"
+              ariaLabel="Parameter Category"
             />
           </FormField>
-          <FormField label="Unit">
+          <FormField label="Measurement Unit">
             <input
               type="text"
               value={draft.unit}
@@ -239,13 +239,13 @@ export function RegisterMappingStep({
         </div>
       </div>
 
-      {/* Modbus Configuration */}
+      {/* Modbus Reading Configuration */}
       <div className="space-y-3 pb-5 border-b border-ems-border">
         <div className="text-xs font-semibold uppercase tracking-wide text-ems-muted">
-          Modbus Configuration
+          Modbus Reading Configuration
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <FormField label="Function Code">
+          <FormField label="Reading Function">
             <SearchableSelect
               value={draft.function_code}
               options={[
@@ -255,10 +255,10 @@ export function RegisterMappingStep({
                 { value: 4, label: '04 - Input Register' },
               ]}
               onChange={(val) => setDraft((p) => ({ ...p, function_code: Number(val) }))}
-              ariaLabel="Function Code"
+              ariaLabel="Reading Function"
             />
           </FormField>
-          <FormField label="Address Format">
+          <FormField label="Register Address Format">
             <SearchableSelect
               value={draft.address_format}
               options={[
@@ -266,7 +266,7 @@ export function RegisterMappingStep({
                 { value: 'ONE_BASED', label: '1-Based' },
               ]}
               onChange={(val) => setDraft((p) => ({ ...p, address_format: val }))}
-              ariaLabel="Address Format"
+              ariaLabel="Register Address Format"
             />
           </FormField>
           <FormField label="Register Address">
@@ -294,7 +294,7 @@ export function RegisterMappingStep({
               ariaLabel="Data Type"
             />
           </FormField>
-          <FormField label="Byte Order">
+          <FormField label="Byte Arrangement">
             <SearchableSelect
               value={draft.byte_order}
               options={[
@@ -302,10 +302,10 @@ export function RegisterMappingStep({
                 { value: 'LITTLE', label: 'Little' },
               ]}
               onChange={(val) => setDraft((p) => ({ ...p, byte_order: val }))}
-              ariaLabel="Byte Order"
+              ariaLabel="Byte Arrangement"
             />
           </FormField>
-          <FormField label="Word Order">
+          <FormField label="Word Arrangement">
             <SearchableSelect
               value={draft.word_order}
               options={[
@@ -313,19 +313,24 @@ export function RegisterMappingStep({
                 { value: 'LITTLE', label: 'Little (Cd Ab)' },
               ]}
               onChange={(val) => setDraft((p) => ({ ...p, word_order: val }))}
-              ariaLabel="Word Order"
+              ariaLabel="Word Arrangement"
             />
           </FormField>
         </div>
       </div>
 
-      {/* Engineering Conversion & Acquisition */}
+      {/* Reading Conversion & Scaling */}
       <div className="space-y-3 pb-5 border-b border-ems-border">
-        <div className="text-xs font-semibold uppercase tracking-wide text-ems-muted">
-          Engineering Conversion & Acquisition
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-ems-muted">
+            Reading Conversion & Scaling
+          </div>
+          <p className="text-[11px] text-ems-muted mt-0.5">
+            These settings convert raw meter values into actual engineering measurements.
+          </p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <FormField label="Multiplier">
+          <FormField label="Multiply By">
             <input
               type="number"
               step="any"
@@ -336,7 +341,7 @@ export function RegisterMappingStep({
               className={inputCls}
             />
           </FormField>
-          <FormField label="Divisor">
+          <FormField label="Divide By">
             <input
               type="number"
               step="any"
@@ -345,7 +350,7 @@ export function RegisterMappingStep({
               className={inputCls}
             />
           </FormField>
-          <FormField label="Offset">
+          <FormField label="Offset Adjustment">
             <input
               type="number"
               step="any"
@@ -354,7 +359,7 @@ export function RegisterMappingStep({
               className={inputCls}
             />
           </FormField>
-          <FormField label="Precision">
+          <FormField label="Decimal Places">
             <input
               type="number"
               min={0}
@@ -384,9 +389,17 @@ export function RegisterMappingStep({
                 onChange={(e) => setDraft((p) => ({ ...p, is_enabled: e.target.checked }))}
                 className="rounded border-ems-border accent-ems-primary"
               />
-              Enabled
+              Enable Parameter Reading
             </label>
           </div>
+        </div>
+
+        <div className="text-[11px] text-ems-muted bg-ems-bg/50 border border-ems-border rounded-md px-3 py-2">
+          Example: Raw Meter Value: <strong className="text-ems-text">2305</strong> | Multiply By:{' '}
+          <strong className="text-ems-text">0.1</strong> | Divide By:{' '}
+          <strong className="text-ems-text">1</strong> | Offset Adjustment:{' '}
+          <strong className="text-ems-text">0</strong> → Final Reading:{' '}
+          <strong className="text-ems-text">230.5 V</strong>
         </div>
 
         {formError && <p className="text-xs text-[var(--status-disconnected)]">{formError}</p>}
